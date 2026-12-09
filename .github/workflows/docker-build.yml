@@ -1,0 +1,39 @@
+
+name: Sales ETL Docker Build
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "Base - devops/**"
+      - ".github/workflows/docker-build.yml"
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+jobs:
+  docker-build:
+    name: Build Sales ETL Docker Image
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./Base - devops
+          file: ./Base - devops/Dockerfile
+          push: false
+          tags: salesflow-etl:latest
+
+      - name: Build completed
+        run: echo "Sales ETL Docker image built successfully!"
