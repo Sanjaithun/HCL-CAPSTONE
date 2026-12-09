@@ -1,5 +1,5 @@
 
-name: Sales ETL Docker Build
+name: Sales ETL Docker Build and Publish
 
 on:
   push:
@@ -9,15 +9,14 @@ on:
       - "Base - devops/**"
       - ".github/workflows/docker-build.yml"
 
-  pull_request:
-    branches:
-      - main
-
   workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
 
 jobs:
   docker-build:
-    name: Build Sales ETL Docker Image
     runs-on: ubuntu-latest
 
     steps:
@@ -27,13 +26,17 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build Docker image
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
         uses: docker/build-push-action@v6
         with:
           context: ./Base - devops
           file: ./Base - devops/Dockerfile
-          push: false
-          tags: salesflow-etl:latest
-
-      - name: Build completed
-        run: echo "Sales ETL Docker image built successfully!"
+          push: true
+          tags: ghcr.io/sanjaithun/salesflow-etl:latest
