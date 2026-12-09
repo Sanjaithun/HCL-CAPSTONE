@@ -1,0 +1,28 @@
+order_id,order_line_no,order_date,customer_id,product_id,quantity,discount_pct,payment_method,reject_reason
+10003,3,,64,13,4.0,5,UPI,invalid order_date
+10004,1,,151,19,5.0,0,Cash,invalid order_date
+10004,2,2025-11-01,151,20,0.0,0,Cash,invalid quantity
+10005,1,2026-10-03,55,3,-3.0,0,NetBanking,invalid quantity
+10005,2,2026-10-03,55,6,,0,NetBanking,invalid quantity
+10005,3,2026-10-03,55,6,1.0,150,NetBanking,discount_pct out of range
+10006,1,2026-04-07,177,999,2.0,0,Cash,unknown product_id
+10119,2,2026-02-12,184,3,2.0,0,Cash,duplicate order line
+11495,3,2025-09-06,101,3,2.0,0,Card,duplicate order line
+10643,1,2026-05-18,123,3,5.0,0,Cash,duplicate order line
+10570,1,2026-05-03,117,3,5.0,10,Cash,duplicate order line
+10793,1,2026-05-18,111,20,2.0,0,NetBanking,duplicate order line
+11001,1,2025-07-19,180,5,3.0,10,Cash,duplicate order line
+11031,2,2026-08-13,15,1,4.0,15,UPI,duplicate order line
+11184,1,2026-09-15,127,2,2.0,0,Cash,duplicate order line
+10128,2,2025-11-17,184,12,5.0,10,NetBanking,duplicate order line
+10864,3,2025-09-09,138,6,1.0,0,Cash,duplicate order line
+20048,2,2026-12-27,59,20,2.0,10,NetBanking,duplicate order line
+20133,2,2026-12-02,135,3,2.0,5,Cash,duplicate order line
+20159,3,2026-12-11,130,7,4.0,0,Card,duplicate order line
+20114,2,2026-12-31,79,20,1.0,10,Card,duplicate order line
+20103,2,2026-12-08,136,3,1.0,0,UPI,duplicate order line
+20128,2,2026-12-02,84,13,5.0,0,Cash,duplicate order line
+20079,1,2026-12-16,87,10,1.0,10,Card,duplicate order line
+20258,1,2026-12-19,55,8,3.0,0,Cash,duplicate order line
+20216,1,2026-12-04,21,15,4.0,0,Cash,duplicate order line
+20196,2,2026-12-18,175,16,3.0,10,Card,duplicate order line

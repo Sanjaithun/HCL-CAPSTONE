@@ -1,0 +1,1909 @@
+==============================================================================
+CLOUD DATA ENGINEER HACKATHON  -  PROJECT 1 and PROJECT 2
+Full code + implementation guide + explanation (everything in this one file)
+==============================================================================
+CONTENTS
+  0.  How to use this file (and what was tested)
+  1.  The big picture: how Project 1 and Project 2 fit together
+  2.  Setup on your laptop (MySQL + Python)
+  3.  PROJECT 1 - SQL Data Warehouse (star schema, SCD, stored procedures)
+        3.1 What you build        3.2 Concepts in simple words
+        3.3 Step-by-step          3.4 Full code (7 SQL files)
+        3.5 Code walk-through     3.6 Expected results
+        3.7 How to explain it     3.8 Common errors
+  4.  PROJECT 2 - Python ETL pipeline (CSV + REST API -> warehouse)
+        4.1 What you build        4.2 Concepts in simple words
+        4.3 Step-by-step          4.4 Full code (9 Python files)
+        4.5 Code walk-through     4.6 Expected results
+        4.7 How to explain it     4.8 Common errors
+  5.  Run both projects together (Day 1 / Day 2 demo script)
+  6.  Likely hackathon / interview questions with answers
+  7.  Where Projects 3-6 go from here
+
+Images that go with this file:
+  project1_sql_warehouse_architecture.png   (flow + star schema of Project 1)
+  project2_python_etl_flow.png              (flow of Project 2)
+
+==============================================================================
+0.  HOW TO USE THIS FILE
+==============================================================================
+* Every code file is shown between a "# FILE: name" banner and an "END OF name"
+  banner. Create a file with exactly that name and copy ONLY the lines between
+  the banners (do not copy the banner lines themselves).
+* Do the work in order: Section 2 (setup) -> Section 3 (Project 1) ->
+  Section 4 (Project 2) -> Section 5 (run together).
+* Project 2 needs Project 1 to exist first, because Python loads data INTO the
+  warehouse that Project 1 creates.
+
+WHAT WAS TESTED (so you know what to trust)
+* The SQL and Python in this file were run end to end on Python 3.12 and a
+  MariaDB 10.11 server (it is the MySQL-compatible engine I could install in my
+  test sandbox). Results: Project 1 loads, SCD2 history, incremental load,
+  validation queries (all PASS), error handling + ROLLBACK; Project 2 ten unit
+  tests pass, Day-1 and Day-2 pipeline runs succeed.
+* I could NOT run a real MySQL 8.0 server, so on MySQL 8 watch for small
+  differences (the Common Errors sections list the likely ones).
+* The live REST API call (fakestoreapi.com) could not be reached from my
+  sandbox (no internet), so the run used the built-in fallback file. The API
+  code is standard `requests` code; on your laptop with internet it will call
+  the real API, and if the site is down the fallback keeps the pipeline alive.
+* Numbers in the "Expected results" sections come from my real test runs. Yours
+  should match (the data generator uses a fixed random seed).
+
+==============================================================================
+1.  THE BIG PICTURE
+==============================================================================
+THE STORY (use one story for both projects)
+  An online retail company sells products to customers. The business keeps asking:
+  "Which products, customers and months make us money?"  To answer that quickly
+  and correctly, the data must live in a clean, well-modelled DATA WAREHOUSE.
+
+  PROJECT 1 = the warehouse itself (tables, keys, history tracking, and the SQL
+              stored procedures that load it).
+  PROJECT 2 = the delivery truck: Python picks up messy raw data (two CSV files
+              and one REST API), cleans it, drops it into the warehouse's
+              staging tables and triggers the Project 1 loading procedures.
+
+HOW THE DATA MOVES
+    customers.csv    orders.csv    Products REST API
+          \              |              /
+           +--------------+-------------+
+                          |
+          [ PYTHON  extract -> transform -> load ]            <- Project 2
+                          |
+              staging tables  stg_customers / stg_products / stg_orders
+                          |
+              CALL sp_run_etl()   (one transaction)           <- Project 1
+                          |
+     dim_product (SCD1)  dim_customer (SCD2)  dim_date  fact_sales
+                          |
+              analytics queries  +  validation queries
+
+SYLLABUS TOPICS (from your Cloud Data Engineer sheet) THAT THESE TWO PROJECTS COVER
+  Data Warehousing   OLTP vs OLAP idea, staging layer, star schema, fact and
+                     dimension tables, grain, surrogate vs natural keys, SCD
+                     Type 1 and Type 2, referential integrity, handling missing
+                     keys (Unknown member), data quality checks, metadata/audit
+                     log, incremental loading.
+  SQL                SELECT/WHERE/GROUP BY/HAVING, all joins, CTEs, window
+                     functions (RANK, DENSE_RANK, LAG, running total), CASE,
+                     NULL handling, data cleaning, validation + reconciliation
+                     queries, indexes, stored procedures, loops, control flow,
+                     exception handling, transactions, logging errors.
+  Python             files + CSV + JSON, requests (API calls) with retries,
+                     pandas cleaning, functions and modules, exception handling,
+                     logging module, unittest, virtual environment + pip,
+                     command-line arguments.
+
+==============================================================================
+2.  SETUP ON YOUR LAPTOP
+==============================================================================
+
+2.1  Install
+------------
+1) MySQL Server 8.x  (download MySQL Community Server). Remember the ROOT PASSWORD
+   you set. The command-line client `mysql` must work in your terminal:
+        mysql --version
+2) Python 3.10 or newer:   python --version     (use python3 on Mac/Linux)
+3) (Optional) MySQL Workbench or DBeaver to look at tables visually.
+
+2.2  Create the folder structure
+--------------------------------
+Create one main folder, for example  de_hackathon/  with this layout:
+
+de_hackathon/
+  project1_sql_warehouse/
+      01_schema.sql
+      02_procedures.sql
+      03_seed_staging.sql
+      04_analytics_queries.sql
+      05_validation_queries.sql
+      06_scd2_demo.sql
+      07_failure_demo.sql
+  project2_python_etl/
+      requirements.txt
+      config.py
+      logger_setup.py
+      generate_sample_data.py
+      extract.py
+      transform.py
+      load.py
+      main.py
+      tests/
+          test_transform.py
+      data/raw/        (created automatically by generate_sample_data.py)
+      logs/            (created automatically)
+      output/          (created automatically)
+
+2.3  Python virtual environment (do this inside project2_python_etl)
+--------------------------------------------------------------------
+  Windows (PowerShell):                 Mac / Linux:
+      python -m venv venv                   python3 -m venv venv
+      venv\Scripts\activate                 source venv/bin/activate
+      pip install -r requirements.txt       pip install -r requirements.txt
+
+Setting the database login for Project 2 (the code reads environment variables):
+  Windows PowerShell:   $env:DB_USER="root" ; $env:DB_PASSWORD="your_password"
+  Windows cmd.exe:      set DB_USER=root & set DB_PASSWORD=your_password
+  Mac / Linux:          export DB_USER=root DB_PASSWORD=your_password
+(Defaults if you set nothing: user root, empty password, host localhost,
+ port 3306, database retail_dw.)
+
+==============================================================================
+3.  PROJECT 1  -  SQL DATA WAREHOUSE  (Retail Star Schema)
+==============================================================================
+
+3.1  What you build
+-------------------
+A small but complete data warehouse in MySQL:
+  * 3 STAGING tables      (landing area for raw data)
+  * 3 DIMENSION tables    dim_date, dim_product (SCD 1), dim_customer (SCD 2)
+  * 1 FACT table          fact_sales  (one row per order line)
+  * 1 AUDIT table         etl_log
+  * 5 STORED PROCEDURES   that do the whole ETL inside SQL
+  * Analytics + validation queries and two demos (SCD2 history, safe rollback)
+See the picture: project1_sql_warehouse_architecture.png
+
+3.2  Concepts in simple words
+-----------------------------
+STAGING LAYER
+  A landing table that is a plain copy of the incoming data: no keys, no rules.
+  We empty it and reload it every run. Why: if the source is messy, the mess
+  stays here and never touches the real warehouse tables.
+
+STAR SCHEMA
+  One central FACT table (the numbers/events) surrounded by DIMENSION tables
+  (the "who / what / when" descriptions). Drawn out, it looks like a star.
+  Reports become simple: join the fact to the dimensions, GROUP BY, SUM.
+
+GRAIN
+  The grain says what ONE row of the fact table means. Ours: ONE ORDER LINE
+  (one product on one order). Decide the grain first; everything else follows.
+
+FACT vs DIMENSION
+  Fact  = measurements you add up: quantity, gross_amount, net_amount.
+  Dimension = descriptive text you filter/group by: customer city, product
+  category, month name.
+
+SURROGATE KEY vs NATURAL KEY
+  Natural key = the ID from the source system (customer_id 1).
+  Surrogate key = a meaningless number the warehouse generates
+  (customer_key 16). We need surrogate keys because the same customer can
+  have several rows over time (see SCD2) and each version needs its own key.
+
+SCD TYPE 1 (overwrite) - used for dim_product
+  If a product's price or name changes, overwrite the old value. No history.
+  Simple; good when history does not matter.
+
+SCD TYPE 2 (keep history) - used for dim_customer
+  If a customer moves from Erode to Chennai, DO NOT overwrite. Close the old
+  row (set effective_end_date, is_current = 0) and insert a NEW row
+  (new surrogate key, version_no + 1, is_current = 1).
+  Old sales stay linked to the old row (Erode); new sales link to the new row
+  (Chennai). That is how you answer "sales by the city the customer lived in
+  AT THAT TIME".
+
+INCREMENTAL LOAD
+  Each run only inserts order lines that are NOT already in fact_sales
+  (NOT EXISTS on order_id + order_line_no). Running the ETL twice never creates
+  duplicates (this property is called IDEMPOTENT). The UNIQUE key on
+  (order_id, order_line_no) is a second safety net.
+
+UNKNOWN MEMBER (handling missing keys)
+  If an order refers to a customer that does not exist yet, we do not lose or
+  reject the sale. We point it to the special row customer_key = -1
+  ("Unknown Customer"). Totals stay correct and the data-quality team can
+  count how many sales landed on "Unknown".
+
+TRANSACTION + ERROR HANDLING
+  sp_run_etl runs all three loads in ONE transaction. If anything fails, the
+  EXIT HANDLER does ROLLBACK (nothing is half-loaded) and writes a FAILED row
+  to etl_log with the error message.
+
+DATE DIMENSION
+  A calendar table (one row per day, 2024-2027) so reports can group by month,
+  quarter, weekday, weekend without date functions on millions of fact rows.
+
+3.3  Step-by-step implementation
+--------------------------------
+Open a terminal in the folder project1_sql_warehouse. The commands use
+"-u root -p" (MySQL asks for the password); change the user if yours differs.
+On Windows PowerShell the "<" redirect does NOT work: use the form
+mysql -u root -p -e "source FILE.sql"  instead (forward slashes in any path).
+
+STEP 1  Create the database, staging, dimensions, fact and log
+        Mac/Linux/cmd:   mysql -u root -p < 01_schema.sql
+        PowerShell:      mysql -u root -p -e "source 01_schema.sql"
+
+STEP 2  Create the stored procedures (they also fill dim_date: 1,461 days)
+        mysql -u root -p < 02_procedures.sql
+
+STEP 3  Load a small sample into the staging tables (8 customers, 7 products,
+        18 order lines; one order deliberately uses a customer that does not exist)
+        mysql -u root -p < 03_seed_staging.sql
+
+STEP 4  Run the warehouse ETL
+        mysql -u root -p -e "USE retail_dw; CALL sp_run_etl();"
+
+STEP 5  Look at what happened
+        mysql -u root -p -e "USE retail_dw; SELECT * FROM etl_log;
+                             SELECT COUNT(*) FROM fact_sales;"
+        You should see 4 SUCCESS rows and 18 fact rows.
+
+STEP 6  Run the analytics:   mysql -u root -p -t < 04_analytics_queries.sql
+        (-t prints nice tables.) Read each query and its comment. Change
+        something (e.g. top 3 instead of top 2) and re-run it. This is how
+        you really learn window functions.
+
+STEP 7  Run the validation: mysql -u root -p -t < 05_validation_queries.sql
+        Every check should say PASS or show 0 bad rows.
+
+STEP 8  Prove SCD2 + incremental load:  mysql -u root -p -t < 06_scd2_demo.sql
+        Customers 1 and 4 get a SECOND version; customer 9 is new; fact_sales
+        grows from 18 to 20 (not 38), because old lines are not duplicated.
+
+STEP 9  Prove error handling:           mysql -u root -p -t < 07_failure_demo.sql
+        A bad customer (NULL name) makes the ETL fail; the fact count does not
+        change (rolled back) and etl_log shows FAILED.
+        NOTE: this leaves the bad row in staging. To continue cleanly, rebuild
+        from STEP 1 (the whole sequence takes less than a minute).
+
+3.4  FULL CODE - PROJECT 1
+--------------------------
+
+##############################################################################
+# FILE: project1_sql_warehouse/01_schema.sql
+##############################################################################
+-- =====================================================================
+-- PROJECT 1 : SQL DATA WAREHOUSE  (Retail Star Schema)
+-- File 01 : Create database, staging, dimensions, fact, and ETL log
+-- Works on MySQL 8.x (also tested on MariaDB 10.11)
+-- =====================================================================
+
+DROP DATABASE IF EXISTS retail_dw;
+CREATE DATABASE retail_dw CHARACTER SET utf8mb4;
+USE retail_dw;
+
+-- ---------------------------------------------------------------------
+-- 1. STAGING LAYER  (raw copy of source data, no keys, no constraints)
+--    Truncated and reloaded on every ETL run.
+-- ---------------------------------------------------------------------
+CREATE TABLE stg_customers (
+    customer_id    INT,
+    customer_name  VARCHAR(100),
+    email          VARCHAR(150),
+    city           VARCHAR(80),
+    state          VARCHAR(80),
+    segment        VARCHAR(30),
+    loaded_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE stg_products (
+    product_id     INT,
+    product_name   VARCHAR(200),
+    category       VARCHAR(80),
+    unit_price     DECIMAL(10,2),
+    loaded_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE stg_orders (
+    order_id        INT,
+    order_line_no   INT,
+    order_date      DATE,
+    customer_id     INT,
+    product_id      INT,
+    quantity        INT,
+    discount_pct    DECIMAL(5,2),
+    payment_method  VARCHAR(30),
+    loaded_at       TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ---------------------------------------------------------------------
+-- 2. DIMENSION TABLES
+-- ---------------------------------------------------------------------
+
+-- 2a. Date dimension (filled by sp_populate_dim_date)
+CREATE TABLE dim_date (
+    date_key      INT          PRIMARY KEY,      -- 20250131 style smart key
+    full_date     DATE         NOT NULL UNIQUE,
+    day_of_month  TINYINT      NOT NULL,
+    day_name      VARCHAR(10)  NOT NULL,
+    week_of_year  TINYINT      NOT NULL,
+    month_no      TINYINT      NOT NULL,
+    month_name    VARCHAR(10)  NOT NULL,
+    quarter_no    TINYINT      NOT NULL,
+    year_no       SMALLINT     NOT NULL,
+    is_weekend    TINYINT(1)   NOT NULL
+);
+
+-- 2b. Product dimension  -> SCD TYPE 1 (overwrite on change)
+CREATE TABLE dim_product (
+    product_key   INT AUTO_INCREMENT PRIMARY KEY,   -- surrogate key
+    product_id    INT           NOT NULL UNIQUE,    -- natural / business key
+    product_name  VARCHAR(200)  NOT NULL,
+    category      VARCHAR(80)   NOT NULL,
+    unit_price    DECIMAL(10,2) NOT NULL,
+    updated_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- 2c. Customer dimension -> SCD TYPE 2 (keep full history)
+CREATE TABLE dim_customer (
+    customer_key          INT AUTO_INCREMENT PRIMARY KEY,   -- surrogate key
+    customer_id           INT          NOT NULL,            -- natural key
+    customer_name         VARCHAR(100) NOT NULL,
+    email                 VARCHAR(150),
+    city                  VARCHAR(80),
+    state                 VARCHAR(80),
+    segment               VARCHAR(30),
+    effective_start_date  DATE         NOT NULL,
+    effective_end_date    DATE         NOT NULL DEFAULT '9999-12-31',
+    is_current            TINYINT(1)   NOT NULL DEFAULT 1,
+    version_no            INT          NOT NULL DEFAULT 1,
+    INDEX idx_cust_nk (customer_id, is_current)
+);
+
+-- 2d. "Unknown" members: used when a fact row has a missing/unknown key
+INSERT INTO dim_product  (product_key, product_id, product_name, category, unit_price)
+VALUES (-1, -1, 'Unknown Product', 'Unknown', 0.00);
+
+INSERT INTO dim_customer (customer_key, customer_id, customer_name, email, city, state,
+                          segment, effective_start_date, effective_end_date, is_current, version_no)
+VALUES (-1, -1, 'Unknown Customer', NULL, 'Unknown', 'Unknown', 'Unknown',
+        '1900-01-01', '9999-12-31', 1, 1);
+
+-- ---------------------------------------------------------------------
+-- 3. FACT TABLE  (grain = ONE ORDER LINE)
+-- ---------------------------------------------------------------------
+CREATE TABLE fact_sales (
+    sales_key        BIGINT AUTO_INCREMENT PRIMARY KEY,
+    order_id         INT           NOT NULL,          -- degenerate dimension
+    order_line_no    INT           NOT NULL,          -- degenerate dimension
+    date_key         INT           NOT NULL,
+    customer_key     INT           NOT NULL,
+    product_key      INT           NOT NULL,
+    payment_method   VARCHAR(30),
+    quantity         INT           NOT NULL,          -- additive measure
+    unit_price       DECIMAL(10,2) NOT NULL,          -- price at time of sale
+    discount_pct     DECIMAL(5,2)  NOT NULL,          -- non-additive measure
+    gross_amount     DECIMAL(12,2) NOT NULL,          -- additive
+    discount_amount  DECIMAL(12,2) NOT NULL,          -- additive
+    net_amount       DECIMAL(12,2) NOT NULL,          -- additive
+    etl_loaded_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_order_line (order_id, order_line_no),   -- stops duplicate loads
+    KEY idx_fact_date (date_key),
+    KEY idx_fact_customer (customer_key),
+    KEY idx_fact_product (product_key),
+    CONSTRAINT fk_fact_date     FOREIGN KEY (date_key)     REFERENCES dim_date(date_key),
+    CONSTRAINT fk_fact_customer FOREIGN KEY (customer_key) REFERENCES dim_customer(customer_key),
+    CONSTRAINT fk_fact_product  FOREIGN KEY (product_key)  REFERENCES dim_product(product_key)
+);
+
+-- ---------------------------------------------------------------------
+-- 4. ETL AUDIT LOG
+-- ---------------------------------------------------------------------
+CREATE TABLE etl_log (
+    log_id         INT AUTO_INCREMENT PRIMARY KEY,
+    proc_name      VARCHAR(60),
+    status         VARCHAR(10),          -- SUCCESS / FAILED
+    rows_affected  INT,
+    message        TEXT,
+    logged_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+####################  END OF project1_sql_warehouse/01_schema.sql  ####################
+
+##############################################################################
+# FILE: project1_sql_warehouse/02_procedures.sql
+##############################################################################
+-- =====================================================================
+-- PROJECT 1 : File 02 - Stored procedures (the ETL logic lives here)
+-- Run this file with the mysql client (it uses DELIMITER).
+-- =====================================================================
+USE retail_dw;
+
+DROP PROCEDURE IF EXISTS sp_populate_dim_date;
+DROP PROCEDURE IF EXISTS sp_load_dim_product;
+DROP PROCEDURE IF EXISTS sp_load_dim_customer_scd2;
+DROP PROCEDURE IF EXISTS sp_load_fact_sales;
+DROP PROCEDURE IF EXISTS sp_run_etl;
+
+DELIMITER $$
+
+-- ---------------------------------------------------------------------
+-- A. Fill the date dimension between two dates (loop / control flow)
+-- ---------------------------------------------------------------------
+CREATE PROCEDURE sp_populate_dim_date(IN p_start DATE, IN p_end DATE)
+BEGIN
+    DECLARE v_d DATE;
+    SET v_d = p_start;
+    WHILE v_d <= p_end DO
+        INSERT IGNORE INTO dim_date
+            (date_key, full_date, day_of_month, day_name, week_of_year,
+             month_no, month_name, quarter_no, year_no, is_weekend)
+        VALUES
+            (CAST(DATE_FORMAT(v_d, '%Y%m%d') AS UNSIGNED), v_d, DAY(v_d), DAYNAME(v_d),
+             WEEK(v_d, 3), MONTH(v_d), MONTHNAME(v_d), QUARTER(v_d), YEAR(v_d),
+             IF(DAYOFWEEK(v_d) IN (1, 7), 1, 0));
+        SET v_d = DATE_ADD(v_d, INTERVAL 1 DAY);
+    END WHILE;
+END$$
+
+-- ---------------------------------------------------------------------
+-- B. Product dimension : SCD TYPE 1  (insert new, overwrite changed)
+-- ---------------------------------------------------------------------
+CREATE PROCEDURE sp_load_dim_product()
+BEGIN
+    INSERT INTO dim_product (product_id, product_name, category, unit_price)
+    SELECT product_id, product_name, category, unit_price
+    FROM   stg_products
+    WHERE  product_id IS NOT NULL
+    ON DUPLICATE KEY UPDATE
+        product_name = VALUES(product_name),
+        category     = VALUES(category),
+        unit_price   = VALUES(unit_price);
+
+    INSERT INTO etl_log (proc_name, status, rows_affected, message)
+    VALUES ('sp_load_dim_product', 'SUCCESS', ROW_COUNT(), 'SCD1 upsert done');
+END$$
+
+-- ---------------------------------------------------------------------
+-- C. Customer dimension : SCD TYPE 2  (keep history of changes)
+--    Tracked columns: city, state, segment
+-- ---------------------------------------------------------------------
+CREATE PROCEDURE sp_load_dim_customer_scd2()
+BEGIN
+    DECLARE v_expired INT DEFAULT 0;
+    DECLARE v_inserted INT DEFAULT 0;
+
+    -- Step 1: close the current row when a tracked attribute changed
+    --         (<=> is the NULL-safe equality operator)
+    UPDATE dim_customer d
+    JOIN   stg_customers s ON s.customer_id = d.customer_id
+    SET    d.effective_end_date = CURRENT_DATE(),
+           d.is_current         = 0
+    WHERE  d.is_current = 1
+      AND  NOT (d.city    <=> s.city
+            AND d.state   <=> s.state
+            AND d.segment <=> s.segment);
+    SET v_expired = ROW_COUNT();
+
+    -- Step 2: insert a fresh current row for (a) brand-new customers and
+    --         (b) customers whose row was just closed in step 1
+    INSERT INTO dim_customer
+        (customer_id, customer_name, email, city, state, segment,
+         effective_start_date, effective_end_date, is_current, version_no)
+    SELECT s.customer_id, s.customer_name, s.email, s.city, s.state, s.segment,
+           CURRENT_DATE(), '9999-12-31', 1, COALESCE(v.max_ver, 0) + 1
+    FROM   stg_customers s
+    LEFT JOIN (SELECT customer_id, MAX(version_no) AS max_ver
+               FROM dim_customer GROUP BY customer_id) v
+           ON v.customer_id = s.customer_id
+    WHERE  s.customer_id IS NOT NULL
+      AND  NOT EXISTS (SELECT 1 FROM dim_customer d
+                       WHERE d.customer_id = s.customer_id AND d.is_current = 1);
+    SET v_inserted = ROW_COUNT();
+
+    -- Step 3 (SCD1 style): name/email corrections overwrite in place
+    UPDATE dim_customer d
+    JOIN   stg_customers s ON s.customer_id = d.customer_id
+    SET    d.customer_name = s.customer_name,
+           d.email         = s.email
+    WHERE  d.is_current = 1;
+
+    INSERT INTO etl_log (proc_name, status, rows_affected, message)
+    VALUES ('sp_load_dim_customer_scd2', 'SUCCESS', v_inserted,
+            CONCAT('expired=', v_expired, ', new_versions_inserted=', v_inserted));
+END$$
+
+-- ---------------------------------------------------------------------
+-- D. Fact table : INCREMENTAL load (only order lines not already loaded)
+-- ---------------------------------------------------------------------
+CREATE PROCEDURE sp_load_fact_sales()
+BEGIN
+    INSERT INTO fact_sales
+        (order_id, order_line_no, date_key, customer_key, product_key,
+         payment_method, quantity, unit_price, discount_pct,
+         gross_amount, discount_amount, net_amount)
+    SELECT  o.order_id,
+            o.order_line_no,
+            dd.date_key,
+            COALESCE(dc.customer_key, -1),            -- unknown member if missing
+            COALESCE(dp.product_key,  -1),
+            o.payment_method,
+            o.quantity,
+            COALESCE(dp.unit_price, 0),
+            COALESCE(o.discount_pct, 0),
+            ROUND(o.quantity * COALESCE(dp.unit_price, 0), 2),
+            ROUND(o.quantity * COALESCE(dp.unit_price, 0) * COALESCE(o.discount_pct, 0) / 100, 2),
+            ROUND(o.quantity * COALESCE(dp.unit_price, 0) * (1 - COALESCE(o.discount_pct, 0) / 100), 2)
+    FROM    stg_orders o
+    JOIN    dim_date dd          ON dd.full_date   = o.order_date
+    LEFT JOIN dim_customer dc    ON dc.customer_id = o.customer_id AND dc.is_current = 1
+    LEFT JOIN dim_product  dp    ON dp.product_id  = o.product_id
+    WHERE   NOT EXISTS (SELECT 1 FROM fact_sales f
+                        WHERE f.order_id = o.order_id
+                          AND f.order_line_no = o.order_line_no);
+
+    INSERT INTO etl_log (proc_name, status, rows_affected, message)
+    VALUES ('sp_load_fact_sales', 'SUCCESS', ROW_COUNT(), 'incremental fact load done');
+END$$
+
+-- ---------------------------------------------------------------------
+-- E. Master procedure : runs everything in one transaction with
+--    exception handling. If anything fails -> ROLLBACK + log the error.
+-- ---------------------------------------------------------------------
+CREATE PROCEDURE sp_run_etl()
+BEGIN
+    DECLARE v_msg TEXT DEFAULT '';
+
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        GET DIAGNOSTICS CONDITION 1 v_msg = MESSAGE_TEXT;
+        ROLLBACK;
+        INSERT INTO etl_log (proc_name, status, rows_affected, message)
+        VALUES ('sp_run_etl', 'FAILED', 0, v_msg);
+    END;
+
+    START TRANSACTION;
+        CALL sp_load_dim_product();
+        CALL sp_load_dim_customer_scd2();
+        CALL sp_load_fact_sales();
+        INSERT INTO etl_log (proc_name, status, rows_affected, message)
+        VALUES ('sp_run_etl', 'SUCCESS', 0, 'full ETL run finished');
+    COMMIT;
+END$$
+
+DELIMITER ;
+
+-- Fill the calendar once (2024 to 2027)
+CALL sp_populate_dim_date('2024-01-01', '2027-12-31');
+####################  END OF project1_sql_warehouse/02_procedures.sql  ####################
+
+##############################################################################
+# FILE: project1_sql_warehouse/03_seed_staging.sql
+##############################################################################
+-- =====================================================================
+-- PROJECT 1 : File 03 - Small seed data so you can test WITHOUT Python
+-- (In Project 2, Python will fill these staging tables automatically)
+-- =====================================================================
+USE retail_dw;
+
+TRUNCATE TABLE stg_customers;
+TRUNCATE TABLE stg_products;
+TRUNCATE TABLE stg_orders;
+
+INSERT INTO stg_customers (customer_id, customer_name, email, city, state, segment) VALUES
+(1,  'Arun Kumar',    'arun@mail.com',    'Erode',      'Tamil Nadu', 'Consumer'),
+(2,  'Divya Sri',     'divya@mail.com',   'Coimbatore', 'Tamil Nadu', 'Corporate'),
+(3,  'Karthik R',     'karthik@mail.com', 'Chennai',    'Tamil Nadu', 'Consumer'),
+(4,  'Meena S',       'meena@mail.com',   'Bengaluru',  'Karnataka',  'Home Office'),
+(5,  'Rahul Verma',   'rahul@mail.com',   'Hyderabad',  'Telangana',  'Corporate'),
+(6,  'Sneha P',       'sneha@mail.com',   'Kochi',      'Kerala',     'Consumer'),
+(7,  'Vijay M',       'vijay@mail.com',   'Salem',      'Tamil Nadu', 'Consumer'),
+(8,  'Anitha K',      'anitha@mail.com',  'Mumbai',     'Maharashtra','Corporate');
+
+INSERT INTO stg_products (product_id, product_name, category, unit_price) VALUES
+(101, 'Wireless Mouse',      'Electronics', 799.00),
+(102, 'Mechanical Keyboard', 'Electronics', 2499.00),
+(103, 'USB-C Hub',           'Electronics', 1299.00),
+(104, 'Notebook Pack',       'Stationery',  249.00),
+(105, 'Gel Pen Set',         'Stationery',  149.00),
+(106, 'Backpack',            'Accessories', 1599.00),
+(107, 'Water Bottle',        'Accessories', 399.00);
+
+INSERT INTO stg_orders (order_id, order_line_no, order_date, customer_id, product_id, quantity, discount_pct, payment_method) VALUES
+(1001, 1, '2025-01-05', 1, 101, 2, 0,  'UPI'),
+(1001, 2, '2025-01-05', 1, 104, 5, 5,  'UPI'),
+(1002, 1, '2025-01-18', 2, 102, 1, 10, 'Card'),
+(1003, 1, '2025-02-02', 3, 103, 1, 0,  'Card'),
+(1003, 2, '2025-02-02', 3, 105, 10, 0, 'Card'),
+(1004, 1, '2025-02-14', 4, 106, 1, 15, 'UPI'),
+(1005, 1, '2025-02-20', 5, 102, 2, 5,  'NetBanking'),
+(1006, 1, '2025-03-03', 6, 107, 3, 0,  'UPI'),
+(1007, 1, '2025-03-12', 1, 103, 1, 0,  'Card'),
+(1008, 1, '2025-03-25', 7, 101, 1, 0,  'Cash'),
+(1009, 1, '2025-04-04', 2, 106, 2, 10, 'Card'),
+(1010, 1, '2025-04-15', 8, 102, 3, 12, 'NetBanking'),
+(1010, 2, '2025-04-15', 8, 104, 20, 8, 'NetBanking'),
+(1011, 1, '2025-05-09', 3, 107, 2, 0,  'UPI'),
+(1012, 1, '2025-05-21', 5, 101, 4, 5,  'Card'),
+(1013, 1, '2025-06-01', 1, 106, 1, 0,  'UPI'),
+(1014, 1, '2025-06-17', 4, 105, 12, 0, 'Cash'),
+(1015, 1, '2025-06-28', 99, 103, 2, 0, 'UPI');   -- customer 99 does not exist -> Unknown member
+####################  END OF project1_sql_warehouse/03_seed_staging.sql  ####################
+
+##############################################################################
+# FILE: project1_sql_warehouse/04_analytics_queries.sql
+##############################################################################
+-- =====================================================================
+-- PROJECT 1 : File 04 - Analytics queries (JOINS, CTE, WINDOW FUNCTIONS)
+-- =====================================================================
+USE retail_dw;
+
+-- Q1. Monthly revenue (basic star-schema join + GROUP BY)
+SELECT d.year_no, d.month_no, d.month_name,
+       COUNT(DISTINCT f.order_id) AS orders,
+       SUM(f.net_amount)          AS revenue
+FROM   fact_sales f
+JOIN   dim_date d ON d.date_key = f.date_key
+GROUP  BY d.year_no, d.month_no, d.month_name
+ORDER  BY d.year_no, d.month_no;
+
+-- Q2. Month-over-month growth using LAG()
+WITH monthly AS (
+    SELECT d.year_no, d.month_no, SUM(f.net_amount) AS revenue
+    FROM   fact_sales f JOIN dim_date d ON d.date_key = f.date_key
+    GROUP  BY d.year_no, d.month_no
+)
+SELECT year_no, month_no, revenue,
+       LAG(revenue) OVER (ORDER BY year_no, month_no) AS prev_month_revenue,
+       ROUND( (revenue - LAG(revenue) OVER (ORDER BY year_no, month_no))
+              / LAG(revenue) OVER (ORDER BY year_no, month_no) * 100, 2) AS growth_pct
+FROM   monthly;
+
+-- Q3. Top 2 products per category (RANK inside each category)
+WITH product_rev AS (
+    SELECT p.category, p.product_name, SUM(f.net_amount) AS revenue
+    FROM   fact_sales f JOIN dim_product p ON p.product_key = f.product_key
+    GROUP  BY p.category, p.product_name
+), ranked AS (
+    SELECT category, product_name, revenue,
+           RANK() OVER (PARTITION BY category ORDER BY revenue DESC) AS rnk
+    FROM   product_rev
+)
+SELECT * FROM ranked WHERE rnk <= 2 ORDER BY category, rnk;
+
+-- Q4. Running total of revenue (cumulative window)
+SELECT d.full_date,
+       SUM(f.net_amount) AS daily_revenue,
+       SUM(SUM(f.net_amount)) OVER (ORDER BY d.full_date) AS running_total
+FROM   fact_sales f JOIN dim_date d ON d.date_key = f.date_key
+GROUP  BY d.full_date
+ORDER  BY d.full_date;
+
+-- Q5. Customer value segmentation with CTE + CASE
+WITH cust AS (
+    SELECT c.customer_id, c.customer_name,
+           COUNT(DISTINCT f.order_id) AS orders,
+           SUM(f.net_amount)          AS lifetime_value
+    FROM   fact_sales f JOIN dim_customer c ON c.customer_key = f.customer_key
+    GROUP  BY c.customer_id, c.customer_name
+)
+SELECT customer_id, customer_name, orders, lifetime_value,
+       CASE WHEN lifetime_value >= 5000 THEN 'Gold'
+            WHEN lifetime_value >= 2000 THEN 'Silver'
+            ELSE 'Bronze' END AS tier,
+       DENSE_RANK() OVER (ORDER BY lifetime_value DESC) AS value_rank
+FROM   cust
+ORDER  BY lifetime_value DESC;
+
+-- Q6. Revenue by payment method and weekday vs weekend
+SELECT f.payment_method,
+       SUM(CASE WHEN d.is_weekend = 1 THEN f.net_amount ELSE 0 END) AS weekend_revenue,
+       SUM(CASE WHEN d.is_weekend = 0 THEN f.net_amount ELSE 0 END) AS weekday_revenue
+FROM   fact_sales f JOIN dim_date d ON d.date_key = f.date_key
+GROUP  BY f.payment_method;
+
+-- Q7. SCD2 history: see every version of a customer
+SELECT customer_key, customer_id, customer_name, city, segment,
+       effective_start_date, effective_end_date, is_current, version_no
+FROM   dim_customer
+WHERE  customer_id > 0
+ORDER  BY customer_id, version_no;
+####################  END OF project1_sql_warehouse/04_analytics_queries.sql  ####################
+
+##############################################################################
+# FILE: project1_sql_warehouse/05_validation_queries.sql
+##############################################################################
+-- =====================================================================
+-- PROJECT 1 : File 05 - Data validation and reconciliation queries
+-- Every query below should return "PASS" (or zero bad rows).
+-- =====================================================================
+USE retail_dw;
+
+-- V1. Row count reconciliation: staging vs fact (valid dates only)
+SELECT s.stg_rows, f.fact_rows,
+       IF(s.stg_rows = f.fact_rows, 'PASS', 'FAIL') AS result
+FROM  (SELECT COUNT(*) stg_rows FROM stg_orders o
+       JOIN dim_date d ON d.full_date = o.order_date) s,
+      (SELECT COUNT(*) fact_rows FROM fact_sales) f;
+
+-- V2. Amount reconciliation: recompute revenue from staging and compare
+SELECT ROUND(SUM(o.quantity * p.unit_price * (1 - o.discount_pct/100)), 2) AS expected_net,
+       (SELECT ROUND(SUM(net_amount), 2) FROM fact_sales
+        WHERE product_key <> -1)                                          AS actual_net
+FROM   stg_orders o JOIN dim_product p ON p.product_id = o.product_id;
+
+-- V3. Duplicate check on the fact grain (expect 0 rows)
+SELECT order_id, order_line_no, COUNT(*) AS cnt
+FROM   fact_sales
+GROUP  BY order_id, order_line_no
+HAVING COUNT(*) > 1;
+
+-- V4. Orphan check: fact rows pointing to missing dimension rows (expect 0)
+SELECT COUNT(*) AS orphan_rows
+FROM   fact_sales f
+LEFT JOIN dim_customer c ON c.customer_key = f.customer_key
+LEFT JOIN dim_product  p ON p.product_key  = f.product_key
+LEFT JOIN dim_date     d ON d.date_key     = f.date_key
+WHERE  c.customer_key IS NULL OR p.product_key IS NULL OR d.date_key IS NULL;
+
+-- V5. Facts that landed on the "Unknown" member (data quality KPI)
+SELECT SUM(customer_key = -1) AS unknown_customer_rows,
+       SUM(product_key  = -1) AS unknown_product_rows
+FROM   fact_sales;
+
+-- V6. Exactly ONE current row per customer (expect 0 rows)
+SELECT customer_id, COUNT(*) AS current_rows
+FROM   dim_customer
+WHERE  is_current = 1
+GROUP  BY customer_id
+HAVING COUNT(*) <> 1;
+
+-- V7. NULL / invalid value checks in the fact (expect 0)
+SELECT COUNT(*) AS bad_rows
+FROM   fact_sales
+WHERE  quantity <= 0 OR unit_price < 0 OR net_amount < 0 OR discount_pct NOT BETWEEN 0 AND 100;
+
+-- V8. ETL audit trail
+SELECT * FROM etl_log ORDER BY log_id DESC LIMIT 10;
+####################  END OF project1_sql_warehouse/05_validation_queries.sql  ####################
+
+##############################################################################
+# FILE: project1_sql_warehouse/06_scd2_demo.sql
+##############################################################################
+-- =====================================================================
+-- PROJECT 1 : File 06 - Prove SCD2 and incremental load work
+-- Run AFTER the first CALL sp_run_etl()
+-- =====================================================================
+USE retail_dw;
+
+-- Day 2 customer feed: customer 1 moved to Chennai, customer 4 became Corporate,
+-- and a brand-new customer 9 arrived.
+TRUNCATE TABLE stg_customers;
+INSERT INTO stg_customers (customer_id, customer_name, email, city, state, segment) VALUES
+(1, 'Arun Kumar',  'arun@mail.com',   'Chennai',    'Tamil Nadu', 'Consumer'),
+(2, 'Divya Sri',   'divya@mail.com',  'Coimbatore', 'Tamil Nadu', 'Corporate'),
+(3, 'Karthik R',   'karthik@mail.com','Chennai',    'Tamil Nadu', 'Consumer'),
+(4, 'Meena S',     'meena@mail.com',  'Bengaluru',  'Karnataka',  'Corporate'),
+(5, 'Rahul Verma', 'rahul@mail.com',  'Hyderabad',  'Telangana',  'Corporate'),
+(6, 'Sneha P',     'sneha@mail.com',  'Kochi',      'Kerala',     'Consumer'),
+(7, 'Vijay M',     'vijay@mail.com',  'Salem',      'Tamil Nadu', 'Consumer'),
+(8, 'Anitha K',    'anitha@mail.com', 'Mumbai',     'Maharashtra','Corporate'),
+(9, 'Ishaan T',    'ishaan@mail.com', 'Pune',       'Maharashtra','Consumer');
+
+-- Day 2 orders: two new lines (old lines are still in staging -> must NOT duplicate)
+INSERT INTO stg_orders (order_id, order_line_no, order_date, customer_id, product_id, quantity, discount_pct, payment_method) VALUES
+(1016, 1, '2025-07-02', 1, 102, 1, 5,  'Card'),
+(1017, 1, '2025-07-09', 9, 107, 4, 0,  'UPI');
+
+CALL sp_run_etl();
+
+SELECT * FROM dim_customer WHERE customer_id IN (1, 4, 9) ORDER BY customer_id, version_no;
+SELECT COUNT(*) AS fact_rows_after_day2 FROM fact_sales;   -- expect 20, not 38
+####################  END OF project1_sql_warehouse/06_scd2_demo.sql  ####################
+
+##############################################################################
+# FILE: project1_sql_warehouse/07_failure_demo.sql
+##############################################################################
+-- =====================================================================
+-- PROJECT 1 : File 07 - Prove the error handling + ROLLBACK works
+-- customer_name is NOT NULL in dim_customer, so a NULL name will make
+-- the ETL fail. sp_run_etl must roll back everything and log FAILED.
+-- =====================================================================
+USE retail_dw;
+
+SELECT COUNT(*) AS fact_before FROM fact_sales;
+
+INSERT INTO stg_customers (customer_id, customer_name, email, city, state, segment)
+VALUES (500, NULL, 'bad@mail.com', 'Erode', 'Tamil Nadu', 'Consumer');
+INSERT INTO stg_orders (order_id, order_line_no, order_date, customer_id, product_id, quantity, discount_pct, payment_method)
+VALUES (9001, 1, '2025-08-01', 1, 101, 1, 0, 'UPI');
+
+CALL sp_run_etl();
+
+SELECT COUNT(*) AS fact_after_failed_run FROM fact_sales;   -- must equal fact_before
+SELECT proc_name, status, message FROM etl_log ORDER BY log_id DESC LIMIT 1;
+####################  END OF project1_sql_warehouse/07_failure_demo.sql  ####################
+
+3.5  Code walk-through (the tricky parts explained)
+---------------------------------------------------
+01_schema.sql
+  * stg_* tables have NO primary keys on purpose: staging accepts whatever
+    arrives.
+  * dim_date uses a "smart key" 20250131 (an INT): readable and fast.
+  * dim_product.product_id is UNIQUE: that is what ON DUPLICATE KEY UPDATE uses
+    in the SCD1 upsert.
+  * dim_customer.effective_end_date defaults to 9999-12-31 = "still current".
+  * The two INSERTs with key -1 create the Unknown members.
+  * fact_sales has FOREIGN KEYS to all three dimensions (referential integrity)
+    and UNIQUE (order_id, order_line_no) to block duplicate loads.
+  * gross = quantity * unit_price; discount_amount = gross * discount%;
+    net = gross - discount. unit_price is COPIED into the fact so the sale keeps
+    the price it had at load time even if the product price changes later.
+
+02_procedures.sql
+  * DELIMITER $$ ... $$ lets the client treat a whole procedure (which contains
+    semicolons) as one statement.
+  * sp_populate_dim_date: a WHILE loop that inserts one row per day.
+    INSERT IGNORE makes it safe to run twice.
+  * sp_load_dim_product: INSERT ... ON DUPLICATE KEY UPDATE = SCD1 (insert if
+    new, overwrite if the product already exists).
+  * sp_load_dim_customer_scd2, in three steps:
+      Step 1 UPDATE ... SET is_current=0 for rows whose city/state/segment
+             differ from staging. "<=>" is the NULL-safe equals (NULL <=> NULL
+             is TRUE; plain = would give NULL and miss changes).
+      Step 2 INSERT a new row for customers that have NO current row now:
+             either brand new customers or those just closed in step 1.
+             version_no = previous max + 1 (via LEFT JOIN on a MAX() subquery).
+      Step 3 name/email corrections overwrite in place (a deliberate mix:
+             the tracked columns are Type 2, the rest Type 1).
+  * sp_load_fact_sales: joins staging orders to dim_date (INNER, a date must
+    exist), to the CURRENT customer row (is_current = 1) and to dim_product
+    (LEFT JOINs), uses COALESCE(..., -1) for the Unknown member, and
+    WHERE NOT EXISTS (...) for the incremental behaviour.
+  * sp_run_etl: START TRANSACTION, call the three loaders, COMMIT. The
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION runs if any statement fails:
+    GET DIAGNOSTICS grabs the error text, ROLLBACK undoes everything, then the
+    FAILED row is written to etl_log (after the rollback, so it survives).
+
+04_analytics_queries.sql   (the "so what" of the warehouse)
+  Q1 monthly revenue            join + GROUP BY
+  Q2 month-over-month growth    LAG() window function
+  Q3 top-2 products per category RANK() OVER (PARTITION BY category ...)
+  Q4 running total              SUM() OVER (ORDER BY date)
+  Q5 customer tiers             CTE + CASE + DENSE_RANK
+  Q6 weekend vs weekday         conditional aggregation with CASE
+  Q7 SCD2 history               every version of a customer
+  (Q5 shows "Unknown Customer" in the list on purpose; in a real report you
+   would filter customer_id > 0.)
+
+05_validation_queries.sql   (how you PROVE the load is right)
+  V1 row counts match   V2 revenue recomputed from staging equals the fact
+  V3 no duplicate grain V4 no orphan keys   V5 count of Unknown-member rows
+  V6 one current row per customer   V7 no negative/invalid values   V8 audit log
+
+SCD2 in one picture (what 06_scd2_demo.sql shows):
+  customer_key | customer_id | city    | is_current | version_no
+  1            | 1           | Erode   | 0          | 1        <- closed
+  16           | 1           | Chennai | 1          | 2        <- new current row
+
+3.6  Expected results (from my test run, seed data)
+---------------------------------------------------
+After STEP 4:   etl_log shows
+    sp_load_dim_product        SUCCESS  rows=7   SCD1 upsert done
+    sp_load_dim_customer_scd2  SUCCESS  rows=8   expired=0, new_versions_inserted=8
+    sp_load_fact_sales         SUCCESS  rows=18  incremental fact load done
+    sp_run_etl                 SUCCESS  rows=0   full ETL run finished
+  fact_sales = 18 rows, dim_date = 1461 rows.
+
+Q1 monthly revenue (2025):  Jan 5029.85 | Feb 8896.25 | Mar 3295.00 |
+                            Apr 14057.16 | May 3834.20 | Jun 5985.00
+Q2 growth_pct:             NULL, 76.87, -62.96, 326.62, -72.72, 56.10
+Q3 top product per category: Accessories=Backpack, Electronics=Mechanical
+                            Keyboard, Stationery=Notebook Pack
+Validation:  V1 PASS (18 = 18) | V2 expected_net = actual_net = 41097.46 |
+             V4 orphan_rows = 0 | V5 unknown_customer_rows = 1 | V7 bad_rows = 0
+STEP 8 (06):  customer 1 has versions 1 (Erode, closed) and 2 (Chennai,
+              current); customer 4 segment Home Office -> Corporate (2 versions);
+              customer 9 new; fact_rows_after_day2 = 20.
+STEP 9 (07):  fact_before = 20, fact_after_failed_run = 20, last etl_log row:
+              sp_run_etl | FAILED | Column 'customer_name' cannot be null
+(Dates in dim_customer show the day YOU run it; the first load stamps
+ effective_start_date with today's date.)
+
+3.7  How to explain Project 1 (60-second pitch)
+-----------------------------------------------
+"I built a retail data warehouse in MySQL using a star schema. Raw data lands
+in staging tables. One stored procedure, sp_run_etl, loads everything in a
+single transaction: product dimension as SCD Type 1, customer dimension as SCD
+Type 2 so we keep address history, and the sales fact table incrementally, so
+re-running never creates duplicates. Missing keys point to an Unknown member
+instead of losing sales. Errors roll everything back and are logged in an audit
+table. I proved correctness with reconciliation queries that recompute revenue
+from staging and match it to the fact table to the paisa, and I wrote analytics
+with window functions such as month-over-month growth and top-N per category."
+
+3.8  Common errors and fixes (Project 1)
+----------------------------------------
+* "Access denied for user"          wrong password; use  -u root -p  and type it.
+* "Unknown database retail_dw"      run 01_schema.sql first.
+* "PROCEDURE ... does not exist"    run 02_procedures.sql (it must run through the
+                                    mysql client, not a tool that ignores DELIMITER).
+* Syntax error near DELIMITER       you pasted it into a tool that does not support
+                                    DELIMITER. Use the mysql command-line client, or in
+                                    Workbench use the normal SQL editor.
+* Duplicate entry for key uq_order_line
+                                    the same order line twice inside one staging load.
+                                    (Project 2's cleaning removes these; in raw seed data
+                                    keep (order_id, order_line_no) unique.)
+* Cannot add or update a child row (foreign key)
+                                    a key points to a missing dimension row; use the
+                                    COALESCE(...,-1) pattern or load the dimension first.
+* On MySQL 8: "VALUES() is deprecated" warning in the SCD1 upsert is only a
+  warning and still works.
+* Dates before 2024 or after 2027 are not loaded: they have no row in dim_date
+  (validation V1 will show a mismatch). Extend the calendar:
+      CALL sp_populate_dim_date('2028-01-01', '2030-12-31');
+
+==============================================================================
+4.  PROJECT 2  -  PYTHON ETL PIPELINE  (CSV + REST API -> Warehouse)
+==============================================================================
+
+4.1  What you build
+-------------------
+A professional-style Python pipeline with separate modules:
+  extract.py   reads 2 CSV files and calls a products REST API (retry + fallback)
+  transform.py cleans, standardises, validates and de-duplicates the data, and
+               returns BOTH the clean rows and the rejected rows (with a reason)
+  load.py      truncates and bulk-loads the staging tables, then runs
+               CALL sp_run_etl() from Project 1 and checks the audit log
+  main.py      runs everything in order, with command-line arguments
+  logger_setup.py + config.py   logging and settings
+  tests/       10 unittest cases that check the cleaning rules
+  generate_sample_data.py   creates realistic DIRTY input data to clean
+See the picture: project2_python_etl_flow.png
+
+4.2  Concepts in simple words
+-----------------------------
+ETL    Extract (get the data) -> Transform (clean it) -> Load (store it).
+       Here the cleaning happens in Python BEFORE staging, and heavier business
+       logic (SCD, joins, keys) runs in SQL AFTER staging: a hybrid ETL/ELT.
+
+DIRTY DATA RULE OF THUMB
+       Never trust a source. Read everything as text (dtype=str), convert types
+       deliberately with errors="coerce" (bad values become NaN/NaT instead of
+       crashing), then apply explicit rules.
+
+REJECT, DO NOT DELETE
+       Bad rows are not thrown away silently. Each rejected row is saved to
+       output/rejects_*.csv with a reject_reason so someone can fix the source.
+
+WARNING vs REJECT
+       Missing/invalid e-mail -> keep the customer, store NULL (a warning).
+       Invalid date or non-positive quantity -> the row is useless -> reject.
+       Unknown customer in an order -> KEEP it; the warehouse maps it to the
+       Unknown member (-1).  Unknown product -> reject (no price to compute
+       revenue).
+
+RETRY WITH BACK-OFF + FALLBACK
+       Networks fail. The API call is tried 3 times, waiting a bit longer each
+       time; if it still fails, the pipeline uses a local fallback JSON file
+       instead of crashing, and logs a warning.
+
+IDEMPOTENT RE-RUNS
+       Staging is truncated every run and the fact load is incremental, so you
+       can run main.py twice with the same files and nothing is duplicated.
+
+LOGGING vs PRINT
+       Logging has levels (INFO/WARNING/ERROR), timestamps, and goes to a file
+       as well as the screen. Print has none of that.
+
+UNIT TESTS
+       Small automatic checks that prove each cleaning rule works, so you can
+       change the code later without fear.
+
+4.3  Step-by-step implementation
+--------------------------------
+Prerequisite: Project 1 STEP 1 and STEP 2 are done (database + procedures
+exist). The staging tables will be filled by Python, so you do NOT need STEP 3.
+If you already ran the Project 1 seed/demos, rebuild a clean slate first by
+re-running 01_schema.sql and 02_procedures.sql.
+
+STEP 1  Create the project2_python_etl folder and the files from section 4.4.
+STEP 2  Create + activate the virtual environment, then:  pip install -r requirements.txt
+STEP 3  Set DB_USER and DB_PASSWORD (see section 2.3).
+STEP 4  Generate dirty sample data (Day-1 and Day-2 files):
+            python generate_sample_data.py --day2
+        Open data/raw/customers.csv and orders.csv and LOOK at the dirt:
+        extra spaces, wrong case, bad dates, negative quantities, duplicates.
+STEP 5  Run the unit tests:
+            python -m unittest discover -s tests -v
+        Expect: Ran 10 tests ... OK
+STEP 6  Run the pipeline for "Day 1":
+            python main.py
+        Watch the log lines (see Expected results). Then open
+        output/rejects_orders.csv and read the reject_reason column.
+STEP 7  Check the warehouse with the Project 1 validation file:
+            mysql -u root -p -t < ../project1_sql_warehouse/05_validation_queries.sql
+STEP 8  Run "Day 2" (customers moved + new orders):
+            python main.py --customers data/raw/customers_day2.csv --orders data/raw/orders_day2.csv
+        Then in MySQL look at the SCD2 history:
+            SELECT customer_id, city, is_current, version_no
+            FROM retail_dw.dim_customer WHERE version_no > 1 ORDER BY customer_id;
+STEP 9  Run main.py Day-2 command a SECOND time. fact rows added must be 0
+        (proves the load is idempotent).
+STEP 10 Test the API fallback: set PRODUCTS_API_URL to a wrong address and run:
+            PRODUCTS_API_URL=https://invalid.example/products python main.py     (Mac/Linux)
+        You will see 3 warnings and then "using fallback file"; the run still succeeds.
+
+4.4  FULL CODE - PROJECT 2
+--------------------------
+
+##############################################################################
+# FILE: project2_python_etl/requirements.txt
+##############################################################################
+pandas>=2.0
+requests>=2.31
+SQLAlchemy>=2.0
+PyMySQL>=1.1
+cryptography>=41.0      # needed by PyMySQL for MySQL 8 'caching_sha2_password' login
+####################  END OF project2_python_etl/requirements.txt  ####################
+
+##############################################################################
+# FILE: project2_python_etl/config.py
+##############################################################################
+"""config.py - all settings in one place (override with environment variables)."""
+import os
+from pathlib import Path
+from urllib.parse import quote_plus
+
+BASE_DIR = Path(__file__).resolve().parent
+RAW_DIR = BASE_DIR / "data" / "raw"
+OUTPUT_DIR = BASE_DIR / "output"
+LOG_DIR = BASE_DIR / "logs"
+
+# --- Database (the warehouse built in Project 1) ---------------------------
+DB_USER = os.getenv("DB_USER", "root")
+DB_PASSWORD = os.getenv("DB_PASSWORD", "")
+DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_PORT = os.getenv("DB_PORT", "3306")
+DB_NAME = os.getenv("DB_NAME", "retail_dw")
+# quote_plus() makes passwords with special characters (@ : / #) safe inside the URL
+DB_URL = f"mysql+pymysql://{DB_USER}:{quote_plus(DB_PASSWORD)}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+
+# --- Sources ----------------------------------------------------------------
+PRODUCTS_API_URL = os.getenv("PRODUCTS_API_URL", "https://fakestoreapi.com/products")
+API_TIMEOUT_SECONDS = 10
+API_RETRIES = 3
+PRODUCTS_FALLBACK_FILE = RAW_DIR / "products_fallback.json"   # used if the API is down
+
+CUSTOMERS_FILE = RAW_DIR / "customers.csv"
+ORDERS_FILE = RAW_DIR / "orders.csv"
+
+# --- Business rules ---------------------------------------------------------
+VALID_SEGMENTS = {"Consumer", "Corporate", "Home Office"}
+VALID_PAYMENTS = {"Upi", "Card", "Netbanking", "Cash"}
+MIN_ORDER_DATE = "2024-01-01"      # must match the dim_date range from Project 1
+MAX_ORDER_DATE = "2027-12-31"
+####################  END OF project2_python_etl/config.py  ####################
+
+##############################################################################
+# FILE: project2_python_etl/logger_setup.py
+##############################################################################
+"""logger_setup.py - one logger that writes to the console AND to a file."""
+import logging
+from datetime import datetime
+
+import config
+
+
+def get_logger(name: str = "retail_etl") -> logging.Logger:
+    logger = logging.getLogger(name)
+    if logger.handlers:                      # avoid duplicate handlers on re-import
+        return logger
+
+    logger.setLevel(logging.INFO)
+    fmt = logging.Formatter("%(asctime)s | %(levelname)-7s | %(name)s | %(message)s")
+
+    console = logging.StreamHandler()
+    console.setFormatter(fmt)
+    logger.addHandler(console)
+
+    config.LOG_DIR.mkdir(parents=True, exist_ok=True)
+    log_file = config.LOG_DIR / f"etl_{datetime.now():%Y%m%d}.log"
+    file_handler = logging.FileHandler(log_file, encoding="utf-8")
+    file_handler.setFormatter(fmt)
+    logger.addHandler(file_handler)
+    return logger
+####################  END OF project2_python_etl/logger_setup.py  ####################
+
+##############################################################################
+# FILE: project2_python_etl/generate_sample_data.py
+##############################################################################
+"""
+generate_sample_data.py - creates realistic but DIRTY source files so your
+cleaning code has something real to fix.
+
+    python generate_sample_data.py           -> day-1 files
+    python generate_sample_data.py --day2    -> also creates *_day2.csv files
+                                                (customer moves + new orders)
+"""
+import argparse
+import json
+import random
+from datetime import date, timedelta
+
+import pandas as pd
+
+import config
+
+random.seed(42)
+
+CITIES = [("Erode", "Tamil Nadu"), ("Coimbatore", "Tamil Nadu"), ("Chennai", "Tamil Nadu"),
+          ("Salem", "Tamil Nadu"), ("Bengaluru", "Karnataka"), ("Hyderabad", "Telangana"),
+          ("Kochi", "Kerala"), ("Mumbai", "Maharashtra"), ("Pune", "Maharashtra")]
+FIRST = ["Arun", "Divya", "Karthik", "Meena", "Rahul", "Sneha", "Vijay", "Anitha",
+         "Ishaan", "Priya", "Suresh", "Lakshmi", "Naveen", "Kavya", "Dinesh", "Harini"]
+LAST = ["Kumar", "Sri", "R", "S", "Verma", "P", "M", "K", "T", "Raj", "Nair", "Iyer"]
+SEGMENTS = ["Consumer", "Corporate", "Home Office"]
+PAYMENTS = ["UPI", "Card", "NetBanking", "Cash"]
+
+# Offline fallback for the products API (same shape as fakestoreapi.com)
+PRODUCTS = [
+    (1, "Backpack, Fits 15 Laptops", "men's clothing", 109.95),
+    (2, "Premium Slim Fit T-Shirt", "men's clothing", 22.30),
+    (3, "Cotton Jacket", "men's clothing", 55.99),
+    (4, "Casual Slim Fit Shirt", "men's clothing", 15.99),
+    (5, "Gold Plated Dragon Bracelet", "jewelery", 695.00),
+    (6, "Solid Gold Petite Micropave", "jewelery", 168.00),
+    (7, "White Gold Plated Princess Ring", "jewelery", 9.99),
+    (8, "Pierced Owl Rose Gold Earrings", "jewelery", 10.99),
+    (9, "WD 2TB Portable Hard Drive", "electronics", 64.00),
+    (10, "SanDisk 1TB SSD", "electronics", 109.00),
+    (11, "Silicon Power 256GB SSD", "electronics", 109.00),
+    (12, "WD 4TB Gaming Drive", "electronics", 114.00),
+    (13, "Acer 21.5 inch Monitor", "electronics", 599.00),
+    (14, "Samsung 49 inch Curved Monitor", "electronics", 999.99),
+    (15, "Women's 3-in-1 Snowboard Jacket", "women's clothing", 56.99),
+    (16, "Women's Faux Leather Moto Jacket", "women's clothing", 29.95),
+    (17, "Rain Jacket Windbreaker", "women's clothing", 39.99),
+    (18, "Short Sleeve Boat Neck Top", "women's clothing", 9.85),
+    (19, "Opna Short Sleeve Moisture Top", "women's clothing", 7.95),
+    (20, "DANVOUY Casual T-Shirt", "women's clothing", 12.99),
+]
+
+
+def make_customers(n=200):
+    rows = []
+    for cid in range(1, n + 1):
+        city, state = random.choice(CITIES)
+        name = f"{random.choice(FIRST)} {random.choice(LAST)}"
+        rows.append({
+            "customer_id": cid,
+            "customer_name": name,
+            "email": f"{name.split()[0].lower()}{cid}@mail.com",
+            "city": city, "state": state,
+            "segment": random.choice(SEGMENTS),
+        })
+    df = pd.DataFrame(rows)
+
+    # ---- inject dirt on purpose ----
+    df.loc[3, "customer_name"] = "   arun   KUMAR  "            # spaces + wrong case
+    df.loc[10, "segment"] = "consumer "                          # case + trailing space
+    df.loc[15, "segment"] = "CORPORATE"
+    df.loc[20, "email"] = None                                   # missing email
+    df.loc[25, "email"] = "not-an-email"                         # invalid email
+    df.loc[30, "email"] = "  DIVYA30@MAIL.COM "                  # spaces + upper case
+    df.loc[40, "segment"] = "Unknown Seg"                        # not a valid segment
+    df = pd.concat([df, df.sample(5, random_state=1)], ignore_index=True)  # 5 duplicates
+    return df
+
+
+def make_orders(customers, start=date(2025, 1, 1), end=date(2026, 11, 30),
+                n_orders=1500, first_order_id=10001):
+    rows = []
+    span = (end - start).days
+    for i in range(n_orders):
+        oid = first_order_id + i
+        odate = start + timedelta(days=random.randint(0, span))
+        cid = random.randint(1, int(customers["customer_id"].max()))
+        pay = random.choice(PAYMENTS)
+        for line in range(1, random.randint(1, 3) + 1):
+            rows.append({
+                "order_id": oid, "order_line_no": line,
+                "order_date": odate.isoformat(), "customer_id": cid,
+                "product_id": random.randint(1, 20),
+                "quantity": random.randint(1, 5),
+                "discount_pct": random.choice([0, 0, 0, 5, 10, 15]),
+                "payment_method": pay,
+            })
+    df = pd.DataFrame(rows)
+
+    # ---- inject dirt on purpose ----
+    df.loc[5, "order_date"] = "2025-13-45"          # impossible date
+    df.loc[6, "order_date"] = "not a date"
+    df.loc[7, "quantity"] = 0                        # zero quantity
+    df.loc[8, "quantity"] = -3                       # negative quantity
+    df.loc[9, "quantity"] = None                     # missing quantity
+    df.loc[10, "discount_pct"] = 150                 # discount over 100
+    df.loc[11, "product_id"] = 999                   # product does not exist
+    df.loc[12, "customer_id"] = 9999                 # customer does not exist (kept -> Unknown member)
+    df.loc[13, "payment_method"] = " upi "           # spaces + case
+    df.loc[14, "payment_method"] = "Bitcoin"         # not an allowed method
+    df = pd.concat([df, df.sample(10, random_state=2)], ignore_index=True)  # duplicate lines
+    return df
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--day2", action="store_true", help="also create day-2 files")
+    args = parser.parse_args()
+
+    config.RAW_DIR.mkdir(parents=True, exist_ok=True)
+
+    customers = make_customers()
+    orders = make_orders(customers)
+    customers.to_csv(config.RAW_DIR / "customers.csv", index=False)
+    orders.to_csv(config.RAW_DIR / "orders.csv", index=False)
+
+    with open(config.PRODUCTS_FALLBACK_FILE, "w", encoding="utf-8") as f:
+        json.dump([{"id": p[0], "title": p[1], "category": p[2], "price": p[3]}
+                   for p in PRODUCTS], f, indent=2)
+    print(f"Day-1 files written to {config.RAW_DIR}")
+
+    if args.day2:
+        c2 = customers.copy()
+        # 10 customers move to a new city (SCD2 will create new versions)
+        for idx in range(100, 110):
+            city, state = random.choice(CITIES)
+            c2.loc[idx, ["city", "state"]] = [city, state]
+        c2.to_csv(config.RAW_DIR / "customers_day2.csv", index=False)
+
+        # old orders again + 300 brand-new orders (incremental load must add only the new)
+        new_orders = make_orders(customers, start=date(2026, 12, 1), end=date(2026, 12, 31),
+                                 n_orders=300, first_order_id=20001)
+        new_orders = new_orders.iloc[20:]            # skip the injected-dirt rows
+        pd.concat([orders, new_orders]).to_csv(config.RAW_DIR / "orders_day2.csv", index=False)
+        print("Day-2 files written (customers_day2.csv, orders_day2.csv)")
+
+
+if __name__ == "__main__":
+    main()
+####################  END OF project2_python_etl/generate_sample_data.py  ####################
+
+##############################################################################
+# FILE: project2_python_etl/extract.py
+##############################################################################
+"""extract.py - EXTRACT step: read CSV files and call the products REST API."""
+import json
+import time
+
+import pandas as pd
+import requests
+
+import config
+from logger_setup import get_logger
+
+log = get_logger()
+
+
+def read_csv_file(path) -> pd.DataFrame:
+    """Read a CSV file. Everything is read as text first; types are fixed in transform."""
+    try:
+        df = pd.read_csv(path, dtype=str, keep_default_na=True)
+    except FileNotFoundError:
+        log.error("File not found: %s  (run generate_sample_data.py first)", path)
+        raise
+    log.info("Extracted %d rows from %s", len(df), path)
+    return df
+
+
+def fetch_products() -> pd.DataFrame:
+    """Call the REST API with retries. If the API is unreachable, use the local fallback file."""
+    records = None
+    for attempt in range(1, config.API_RETRIES + 1):
+        try:
+            resp = requests.get(config.PRODUCTS_API_URL, timeout=config.API_TIMEOUT_SECONDS)
+            resp.raise_for_status()                 # raises on 4xx / 5xx
+            records = resp.json()
+            log.info("API call OK (attempt %d): %d products", attempt, len(records))
+            break
+        except (requests.RequestException, ValueError) as exc:
+            log.warning("API attempt %d/%d failed: %s", attempt, config.API_RETRIES, exc)
+            time.sleep(2 ** attempt * 0.1)          # small exponential back-off
+
+    if records is None:
+        log.warning("API unavailable - using fallback file %s", config.PRODUCTS_FALLBACK_FILE)
+        with open(config.PRODUCTS_FALLBACK_FILE, encoding="utf-8") as f:
+            records = json.load(f)
+
+    df = pd.DataFrame(records)
+    return df[["id", "title", "category", "price"]].rename(columns={
+        "id": "product_id", "title": "product_name", "price": "unit_price"})
+####################  END OF project2_python_etl/extract.py  ####################
+
+##############################################################################
+# FILE: project2_python_etl/transform.py
+##############################################################################
+"""
+transform.py - TRANSFORM step: clean, standardise and validate.
+
+Every function returns TWO DataFrames:  (clean_rows, rejected_rows)
+Rejected rows get a 'reject_reason' column and are saved for review instead of
+silently disappearing.
+"""
+import re
+
+import pandas as pd
+
+import config
+from logger_setup import get_logger
+
+log = get_logger()
+EMAIL_RE = re.compile(r"^[\w.+-]+@[\w-]+\.[\w.-]+$")
+
+
+# ---------------------------------------------------------------- helpers ---
+def is_valid_email(value) -> bool:
+    return isinstance(value, str) and bool(EMAIL_RE.match(value))
+
+
+def _reject(df: pd.DataFrame, mask: pd.Series, reason: str):
+    """Split df into (kept, rejected) using a boolean mask of rows to reject."""
+    rejected = df[mask].copy()
+    rejected["reject_reason"] = reason
+    return df[~mask].copy(), rejected
+
+
+# --------------------------------------------------------------- customers ---
+def clean_customers(df: pd.DataFrame):
+    df = df.copy()
+    rejects = []
+
+    df["customer_id"] = pd.to_numeric(df["customer_id"], errors="coerce")
+    df, rej = _reject(df, df["customer_id"].isna(), "invalid customer_id")
+    rejects.append(rej)
+    df["customer_id"] = df["customer_id"].astype(int)
+
+    df["customer_name"] = (df["customer_name"].str.strip()
+                           .str.replace(r"\s+", " ", regex=True).str.title())
+    df["city"] = df["city"].str.strip().str.title()
+    df["state"] = df["state"].str.strip().str.title()
+    df["email"] = df["email"].str.strip().str.lower()
+    df["segment"] = df["segment"].str.strip().str.title()
+
+    df, rej = _reject(df, df["customer_name"].isna() | (df["customer_name"] == ""),
+                      "missing customer_name")
+    rejects.append(rej)
+
+    # invalid / missing e-mail -> keep the customer, but store NULL (a warning, not a reject)
+    bad_email = ~df["email"].apply(is_valid_email)
+    log.warning("customers: %d rows with missing/invalid email set to NULL", bad_email.sum())
+    df.loc[bad_email, "email"] = None
+
+    # unknown segment -> 'Unknown'
+    bad_seg = ~df["segment"].isin(config.VALID_SEGMENTS)
+    log.warning("customers: %d rows with unknown segment set to 'Unknown'", bad_seg.sum())
+    df.loc[bad_seg, "segment"] = "Unknown"
+
+    # duplicates: keep the last occurrence of each customer_id
+    dup = df.duplicated(subset="customer_id", keep="last")
+    df, rej = _reject(df, dup, "duplicate customer_id")
+    rejects.append(rej)
+
+    clean = df[["customer_id", "customer_name", "email", "city", "state", "segment"]]
+    return clean.reset_index(drop=True), pd.concat(rejects, ignore_index=True)
+
+
+# ---------------------------------------------------------------- products ---
+def clean_products(df: pd.DataFrame):
+    df = df.copy()
+    rejects = []
+
+    df["product_id"] = pd.to_numeric(df["product_id"], errors="coerce")
+    df["unit_price"] = pd.to_numeric(df["unit_price"], errors="coerce")
+    df, rej = _reject(df, df["product_id"].isna(), "invalid product_id")
+    rejects.append(rej)
+    df, rej = _reject(df, df["unit_price"].isna() | (df["unit_price"] < 0), "invalid unit_price")
+    rejects.append(rej)
+
+    df["product_id"] = df["product_id"].astype(int)
+    df["product_name"] = df["product_name"].str.strip().str.slice(0, 200)
+    df["category"] = df["category"].str.strip().str.title()
+    df["unit_price"] = df["unit_price"].round(2)
+
+    df, rej = _reject(df, df.duplicated(subset="product_id", keep="last"), "duplicate product_id")
+    rejects.append(rej)
+
+    clean = df[["product_id", "product_name", "category", "unit_price"]]
+    return clean.reset_index(drop=True), pd.concat(rejects, ignore_index=True)
+
+
+# ------------------------------------------------------------------ orders ---
+def clean_orders(df: pd.DataFrame, valid_product_ids: set):
+    df = df.copy()
+    rejects = []
+
+    # --- types ---
+    for col in ["order_id", "order_line_no", "customer_id", "product_id", "quantity"]:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+    df["discount_pct"] = pd.to_numeric(df["discount_pct"], errors="coerce").fillna(0)
+    df["order_date"] = pd.to_datetime(df["order_date"], errors="coerce", format="%Y-%m-%d")
+
+    # --- reject rules (each rule is evaluated on the rows that are still left) ---
+    rules = [
+        (lambda d: d["order_id"].isna() | d["order_line_no"].isna(), "missing order_id / line no"),
+        (lambda d: d["order_date"].isna(), "invalid order_date"),
+        (lambda d: d["quantity"].isna() | (d["quantity"] <= 0), "invalid quantity"),
+        (lambda d: ~d["discount_pct"].between(0, 100), "discount_pct out of range"),
+        (lambda d: ~d["product_id"].isin(valid_product_ids), "unknown product_id"),
+    ]
+    for rule, reason in rules:
+        df, rej = _reject(df, rule(df), reason)
+        if len(rej):
+            log.warning("orders: rejected %d rows -> %s", len(rej), reason)
+        rejects.append(rej)
+
+    df, rej = _reject(df, (df["order_date"] < config.MIN_ORDER_DATE) |
+                          (df["order_date"] > config.MAX_ORDER_DATE),
+                      "order_date outside warehouse calendar")
+    rejects.append(rej)
+
+    # --- standardise ---
+    df["payment_method"] = df["payment_method"].str.strip().str.title()
+    bad_pay = ~df["payment_method"].isin(config.VALID_PAYMENTS)
+    df.loc[bad_pay, "payment_method"] = "Other"
+    df["payment_method"] = df["payment_method"].replace({"Upi": "UPI", "Netbanking": "NetBanking"})
+
+    # --- duplicates on the grain (order_id + line) ---
+    dup = df.duplicated(subset=["order_id", "order_line_no"], keep="first")
+    df, rej = _reject(df, dup, "duplicate order line")
+    rejects.append(rej)
+
+    for col in ["order_id", "order_line_no", "customer_id", "product_id", "quantity"]:
+        df[col] = df[col].astype(int)
+    df["order_date"] = df["order_date"].dt.date
+
+    clean = df[["order_id", "order_line_no", "order_date", "customer_id",
+                "product_id", "quantity", "discount_pct", "payment_method"]]
+    return clean.reset_index(drop=True), pd.concat(rejects, ignore_index=True)
+####################  END OF project2_python_etl/transform.py  ####################
+
+##############################################################################
+# FILE: project2_python_etl/load.py
+##############################################################################
+"""load.py - LOAD step: push clean data to the staging tables, then run the warehouse ETL."""
+import pandas as pd
+from sqlalchemy import create_engine, text
+
+import config
+from logger_setup import get_logger
+
+log = get_logger()
+
+
+def get_engine():
+    return create_engine(config.DB_URL, pool_pre_ping=True)
+
+
+def load_to_staging(engine, table: str, df: pd.DataFrame) -> int:
+    """Truncate a staging table and bulk-insert the clean rows. All-or-nothing."""
+    with engine.begin() as conn:                       # begin() = transaction
+        conn.execute(text(f"TRUNCATE TABLE {table}"))
+        df.to_sql(table, conn, if_exists="append", index=False,
+                  method="multi", chunksize=1000)
+    log.info("Loaded %d rows into %s", len(df), table)
+    return len(df)
+
+
+def run_warehouse_etl(engine) -> None:
+    """Call the stored procedure from Project 1 and show what it logged."""
+    with engine.begin() as conn:
+        conn.execute(text("CALL sp_run_etl()"))
+    with engine.connect() as conn:
+        rows = conn.execute(text(
+            "SELECT proc_name, status, rows_affected, message "
+            "FROM etl_log ORDER BY log_id DESC LIMIT 4")).fetchall()
+    for r in reversed(rows):
+        log.info("warehouse | %-26s | %-7s | rows=%s | %s", *r)
+    if any(r[1] == "FAILED" for r in rows):
+        raise RuntimeError("Warehouse ETL reported FAILED - check etl_log table")
+
+
+def save_rejects(rejects: dict) -> None:
+    """Write rejected rows to output/rejects_<name>.csv for data-quality review."""
+    config.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    for name, df in rejects.items():
+        if len(df):
+            path = config.OUTPUT_DIR / f"rejects_{name}.csv"
+            df.to_csv(path, index=False)
+            log.info("Saved %d rejected %s rows -> %s", len(df), name, path)
+####################  END OF project2_python_etl/load.py  ####################
+
+##############################################################################
+# FILE: project2_python_etl/main.py
+##############################################################################
+"""
+main.py - runs the whole pipeline:  EXTRACT -> TRANSFORM -> LOAD -> WAREHOUSE ETL
+
+    python main.py
+    python main.py --customers data/raw/customers_day2.csv --orders data/raw/orders_day2.csv
+"""
+import argparse
+import sys
+import time
+
+import config
+import extract
+import load
+import transform
+from logger_setup import get_logger
+
+log = get_logger()
+
+
+def run(customers_file, orders_file) -> None:
+    start = time.time()
+    log.info("========== PIPELINE START ==========")
+
+    # 1. EXTRACT
+    raw_customers = extract.read_csv_file(customers_file)
+    raw_orders = extract.read_csv_file(orders_file)
+    raw_products = extract.fetch_products()
+
+    # 2. TRANSFORM
+    customers, rej_c = transform.clean_customers(raw_customers)
+    products, rej_p = transform.clean_products(raw_products)
+    orders, rej_o = transform.clean_orders(raw_orders, set(products["product_id"]))
+    log.info("customers: %d -> %d clean | products: %d -> %d clean | orders: %d -> %d clean",
+             len(raw_customers), len(customers), len(raw_products), len(products),
+             len(raw_orders), len(orders))
+
+    # 3. LOAD (staging) + run the warehouse stored procedures
+    engine = load.get_engine()
+    load.load_to_staging(engine, "stg_customers", customers)
+    load.load_to_staging(engine, "stg_products", products)
+    load.load_to_staging(engine, "stg_orders", orders)
+    load.run_warehouse_etl(engine)
+
+    load.save_rejects({"customers": rej_c, "products": rej_p, "orders": rej_o})
+    log.info("========== PIPELINE DONE in %.1fs ==========", time.time() - start)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--customers", default=str(config.CUSTOMERS_FILE))
+    parser.add_argument("--orders", default=str(config.ORDERS_FILE))
+    args = parser.parse_args()
+    try:
+        run(args.customers, args.orders)
+    except Exception:
+        log.exception("PIPELINE FAILED")
+        sys.exit(1)
+####################  END OF project2_python_etl/main.py  ####################
+
+##############################################################################
+# FILE: project2_python_etl/tests/test_transform.py
+##############################################################################
+"""Run from the project folder:  python -m unittest discover -s tests -v"""
+import sys
+import unittest
+from pathlib import Path
+
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import transform  # noqa: E402
+
+
+class TestCustomers(unittest.TestCase):
+    def setUp(self):
+        self.raw = pd.DataFrame({
+            "customer_id": ["1", "2", "2", "x"],
+            "customer_name": ["  arun   KUMAR ", "Divya Sri", "Divya Sri", "Bad Row"],
+            "email": ["  ARUN@MAIL.COM ", "not-an-email", "div@mail.com", "b@mail.com"],
+            "city": ["erode", "Chennai", "Chennai", "Salem"],
+            "state": ["Tamil Nadu"] * 4,
+            "segment": ["consumer ", "WEIRD", "Corporate", "Consumer"],
+        })
+        self.clean, self.rejects = transform.clean_customers(self.raw)
+
+    def test_bad_id_and_duplicate_rejected(self):
+        self.assertEqual(len(self.clean), 2)
+        self.assertEqual(len(self.rejects), 2)
+
+    def test_text_standardised(self):
+        row = self.clean[self.clean.customer_id == 1].iloc[0]
+        self.assertEqual(row.customer_name, "Arun Kumar")
+        self.assertEqual(row.email, "arun@mail.com")
+        self.assertEqual(row.city, "Erode")
+        self.assertEqual(row.segment, "Consumer")
+
+    def test_last_duplicate_kept(self):
+        row = self.clean[self.clean.customer_id == 2].iloc[0]
+        self.assertEqual(row.email, "div@mail.com")
+
+
+class TestOrders(unittest.TestCase):
+    def make(self, **overrides):
+        base = {"order_id": "1", "order_line_no": "1", "order_date": "2025-05-01",
+                "customer_id": "7", "product_id": "3", "quantity": "2",
+                "discount_pct": "10", "payment_method": " upi "}
+        base.update(overrides)
+        return pd.DataFrame([base])
+
+    def run_clean(self, **overrides):
+        return transform.clean_orders(self.make(**overrides), {1, 2, 3})
+
+    def test_valid_row_passes_and_payment_standardised(self):
+        clean, rej = self.run_clean()
+        self.assertEqual(len(clean), 1)
+        self.assertEqual(clean.iloc[0].payment_method, "UPI")
+        self.assertEqual(len(rej), 0)
+
+    def test_bad_date_rejected(self):
+        clean, rej = self.run_clean(order_date="2025-13-45")
+        self.assertEqual(len(clean), 0)
+        self.assertEqual(rej.iloc[0].reject_reason, "invalid order_date")
+
+    def test_non_positive_quantity_rejected(self):
+        for q in ["0", "-3", None]:
+            clean, _ = self.run_clean(quantity=q)
+            self.assertEqual(len(clean), 0, f"quantity={q} should be rejected")
+
+    def test_unknown_product_rejected(self):
+        clean, rej = self.run_clean(product_id="999")
+        self.assertEqual(len(clean), 0)
+        self.assertEqual(rej.iloc[0].reject_reason, "unknown product_id")
+
+    def test_unknown_customer_is_kept(self):
+        clean, _ = self.run_clean(customer_id="9999")      # the warehouse maps it to -1
+        self.assertEqual(len(clean), 1)
+
+    def test_unknown_payment_becomes_other(self):
+        clean, _ = self.run_clean(payment_method="Bitcoin")
+        self.assertEqual(clean.iloc[0].payment_method, "Other")
+
+
+class TestEmailValidator(unittest.TestCase):
+    def test_cases(self):
+        self.assertTrue(transform.is_valid_email("a.b@x.com"))
+        self.assertFalse(transform.is_valid_email("nope"))
+        self.assertFalse(transform.is_valid_email(None))
+
+
+if __name__ == "__main__":
+    unittest.main()
+####################  END OF project2_python_etl/tests/test_transform.py  ####################
+
+4.5  Code walk-through
+----------------------
+config.py
+  All settings in one place. os.getenv reads environment variables, so no
+  password is hard-coded in the code (good security habit). quote_plus() makes
+  passwords containing @ : / # safe inside the connection URL.
+
+logger_setup.py
+  One logger writing to the console and to logs/etl_YYYYMMDD.log. The
+  "if logger.handlers" check stops duplicate lines when modules import it.
+
+generate_sample_data.py
+  Creates 200 customers and about 3,000 order lines, then INJECTS known dirt on
+  purpose, so you can see each cleaning rule work:
+     dirt injected                          which rule fixes it
+     " arun   KUMAR " (spaces, case)        strip + collapse spaces + title case
+     "consumer " / "CORPORATE"              segment standardised to Title Case
+     segment "Unknown Seg"                  -> 'Unknown'
+     missing / "not-an-email"               e-mail set to NULL (warning)
+     5 duplicate customer rows              duplicate customer_id removed (keep last)
+     order_date "2025-13-45", "not a date"  rejected: invalid order_date
+     quantity 0, -3, empty                  rejected: invalid quantity
+     discount 150                           rejected: discount_pct out of range
+     product_id 999                         rejected: unknown product_id
+     customer_id 9999                       KEPT -> warehouse maps to Unknown (-1)
+     payment " upi " / "Bitcoin"            "UPI" / "Other"
+     10 duplicate order lines               rejected: duplicate order line
+  With --day2 it also writes customers_day2.csv (10 customers change city) and
+  orders_day2.csv (old orders again + about 300 new orders in Dec 2026).
+
+extract.py
+  read_csv_file(): reads everything as text. fetch_products(): requests.get with
+  timeout, raise_for_status(), 3 attempts with growing sleep, then the fallback
+  JSON. The API returns id/title/category/price; we rename to our column names.
+
+transform.py
+  Each clean_* function returns (clean_df, rejects_df). The helper _reject(df,
+  mask, reason) splits a DataFrame in two. In clean_orders the reject rules are
+  lambdas (functions) evaluated one after another on the rows that are STILL
+  left, so every rejected row is counted once, with its first failing reason.
+
+load.py
+  engine.begin() opens a transaction: TRUNCATE + bulk INSERT succeed together
+  or not at all. to_sql(method="multi", chunksize=1000) inserts many rows per
+  statement (much faster than row by row). run_warehouse_etl() calls
+  CALL sp_run_etl(), prints the last 4 etl_log rows, and raises an error if any
+  says FAILED, so the pipeline never reports success when SQL failed.
+
+main.py
+  Orchestrates: extract -> transform -> load -> warehouse ETL -> save rejects.
+  argparse lets you pass different input files (that is how Day 2 works). The
+  try/except logs the full traceback and exits with code 1 on failure, which is
+  what a scheduler (ADF, Airflow, cron) needs to know the job failed.
+
+tests/test_transform.py
+  unittest.TestCase classes with setUp(). Checks: bad ids/duplicates rejected,
+  text standardised, last duplicate kept, bad date rejected, non-positive
+  quantity rejected, unknown product rejected, unknown customer KEPT, unknown
+  payment -> "Other", e-mail validator.
+
+4.6  Expected results (from my test runs)
+-----------------------------------------
+Unit tests:   Ran 10 tests ... OK
+
+DAY 1  (python main.py)
+  customers: 205 -> 200 clean | products: 20 -> 20 clean | orders: 2989 -> 2972 clean
+  Loaded 200 rows into stg_customers / 20 into stg_products / 2972 into stg_orders
+  warehouse | sp_load_dim_product        | SUCCESS | rows=20   | SCD1 upsert done
+  warehouse | sp_load_dim_customer_scd2  | SUCCESS | rows=200  | expired=0, new_versions_inserted=200
+  warehouse | sp_load_fact_sales         | SUCCESS | rows=2972 | incremental fact load done
+  warehouse | sp_run_etl                 | SUCCESS | rows=0    | full ETL run finished
+  Saved 5 rejected customers rows, 17 rejected orders rows (to output/)
+
+DAY 2  (python main.py --customers ...customers_day2.csv --orders ...orders_day2.csv)
+  orders: 3596 -> 3569 clean
+  sp_load_dim_customer_scd2 : expired=8, new_versions_inserted=8
+                              (10 customers were changed; 2 happened to get the
+                               same city again, so 8 real changes)
+  sp_load_fact_sales        : rows=597  (ONLY the new order lines)
+  Totals afterwards: fact_sales = 3569 rows, dim_customer = 208 rows for real
+  customers (200 current + 8 history), unknown_customer_rows = 1.
+  Validation: V1 PASS (3569 = 3569) | V2 expected_net = actual_net = 1692421.07
+              V4 orphan_rows = 0   | V7 bad_rows = 0
+
+Run Day 2 again -> sp_load_fact_sales rows=0 and no new customer versions.
+(If you change the random seed or library versions, exact counts can differ;
+ the logic and the PASS results must not.)
+
+4.7  How to explain Project 2 (60-second pitch)
+-----------------------------------------------
+"I built a modular Python ETL pipeline. It extracts customers and orders from
+CSV and products from a REST API, with retry and a local fallback if the API is
+down. The transform layer standardises text, fixes types, validates business
+rules and de-duplicates, and every rejected row is written to a reject file with
+a reason instead of being lost. The clean data is bulk-loaded into the staging
+tables in one transaction, then the pipeline calls the warehouse stored
+procedure and checks the audit log, failing loudly if SQL failed. It is fully
+logged, unit-tested, configurable through environment variables, and
+idempotent: running it twice does not duplicate data. A Day-2 run shows
+incremental loading and SCD Type 2 history."
+
+4.8  Common errors and fixes (Project 2)
+----------------------------------------
+* ModuleNotFoundError: No module named 'pandas' (or sqlalchemy/pymysql)
+      virtual environment not active, or: pip install -r requirements.txt
+* RuntimeError: 'cryptography' package is required for sha256_password or
+  caching_sha2_password auth      (MySQL 8 default login)
+      pip install cryptography    (already in requirements.txt)
+* OperationalError (1045) Access denied
+      wrong DB_USER / DB_PASSWORD environment variables (set them in the SAME
+      terminal window you run python in).
+* OperationalError (2003) Can't connect to MySQL server
+      MySQL service is not running, or wrong DB_HOST / DB_PORT.
+* ProgrammingError (1305) PROCEDURE retail_dw.sp_run_etl does not exist
+      Project 1 steps 1-2 not done.
+* ProgrammingError (1146) Table 'retail_dw.stg_orders' doesn't exist
+      run 01_schema.sql.
+* FileNotFoundError customers.csv
+      run  python generate_sample_data.py  first (and run commands from inside
+      the project2_python_etl folder).
+* "RuntimeError: Warehouse ETL reported FAILED"
+      SELECT * FROM retail_dw.etl_log ORDER BY log_id DESC;  the message column
+      says exactly what the SQL error was.
+* API warnings in the log
+      Normal when offline; the fallback file keeps the pipeline running.
+
+==============================================================================
+5.  RUN BOTH PROJECTS TOGETHER  (your demo script for the hackathon)
+==============================================================================
+Clean slate:
+   mysql -u root -p < project1_sql_warehouse/01_schema.sql
+   mysql -u root -p < project1_sql_warehouse/02_procedures.sql
+   cd project2_python_etl
+   python generate_sample_data.py --day2
+   python -m unittest discover -s tests -v
+
+Demo flow (about 5 minutes):
+ 1. Show the two architecture images (the story: warehouse + delivery truck).
+ 2. Open data/raw/orders.csv and show the dirt.
+ 3. python main.py             -> point out rejects count and the 4 SUCCESS lines.
+ 4. Open output/rejects_orders.csv -> "nothing is silently lost".
+ 5. Run 05_validation_queries.sql -> everything PASS, revenue reconciles.
+ 6. Run 04_analytics_queries.sql   -> month-over-month growth, top products.
+ 7. python main.py --customers ..._day2.csv --orders ..._day2.csv
+ 8. Show dim_customer history (version 1 closed, version 2 current) and that
+    fact rows only grew by the new lines.
+ 9. Run the same Day-2 command again -> 0 new rows (idempotent).
+10. Show the failure demo (07) to prove rollback + audit logging.
+
+Final checklist before presenting:
+ [ ] unit tests: 10 OK            [ ] Day 1 SUCCESS, Day 2 SUCCESS
+ [ ] validation: all PASS         [ ] SCD2: customers with 2 versions
+ [ ] rerun adds 0 rows            [ ] README/architecture images ready
+
+==============================================================================
+6.  LIKELY HACKATHON / INTERVIEW QUESTIONS WITH ANSWERS
+==============================================================================
+Q1  Why a staging layer?
+    It isolates raw, messy data from the warehouse, lets us validate and reload
+    safely, and makes reruns possible without touching the final tables.
+
+Q2  What is the grain of your fact table and why does it matter?
+    One order line. It fixes what every measure means and prevents double
+    counting; all dimensions must be valid at that grain.
+
+Q3  Why surrogate keys?
+    They are stable, small integers independent of source systems, and they let
+    SCD2 keep several versions of the same business entity.
+
+Q4  Why SCD1 for products but SCD2 for customers?
+    Price/name corrections for a product do not need history for these reports;
+    but customer location/segment changes affect how past sales should be
+    analysed, so history is required.
+
+Q5  How do you stop duplicates when the job reruns?
+    Incremental NOT EXISTS on the business grain plus a UNIQUE constraint, and
+    staging is truncated each run, so the pipeline is idempotent.
+
+Q6  What happens if the load fails halfway?
+    The whole ETL is one transaction. The EXIT HANDLER rolls back and writes
+    FAILED with the error text to etl_log; Python then raises an error and the
+    process exits with code 1 so a scheduler can alert.
+
+Q7  How do you handle a sale whose customer is missing?
+    Unknown member (-1) so revenue is still counted, plus a data-quality KPI
+    (count of rows on Unknown) to chase the missing master data.
+
+Q8  Why reject rows instead of fixing everything automatically?
+    Fix what is safe and unambiguous (case, spaces); reject what would require
+    guessing (invalid dates, negative quantities). Rejects are saved with a
+    reason for audit and correction.
+
+Q9  Is this ETL or ELT?
+    A hybrid: light cleaning in Python before staging (ETL), and the heavy
+    modelling and loading inside the database with SQL (ELT).
+
+Q10 How did you prove the numbers are right?
+    Reconciliation queries: row counts match, and revenue recomputed from
+    staging equals the fact table total; no orphan keys; one current row per
+    customer.
+
+Q11 How would this scale to millions or billions of rows?
+    Move the Transform to PySpark, store layers as Parquet/Delta in a data
+    lake, orchestrate with Azure Data Factory, and use a cloud warehouse.
+    The same logic (clean -> stage -> SCD -> fact) carries over; that is what
+    Projects 3-6 do.
+
+Q12 What would you improve next?
+    Add partitioning on date_key, a reject table in the database instead of
+    CSV, data-quality metrics over time, CI that runs the unit tests, and
+    secrets in a vault instead of environment variables.
+
+==============================================================================
+7.  WHERE PROJECTS 3-6 GO FROM HERE
+==============================================================================
+Project 3 (PySpark)      Re-do the Project 2 transform with Spark DataFrames on a
+                         much bigger dataset; write bronze/silver/gold Parquet files.
+Project 4 (Azure)        Replace local CSV with ADLS Gen2, replace main.py scheduling
+                         with an Azure Data Factory pipeline (parameters + trigger),
+                         replace MySQL with Azure SQL.
+Project 5 (Databricks)   Run the Spark logic in Azure Databricks with Delta tables,
+                         time travel, quality checks and a scheduled job.
+Project 6 (Capstone)     Put it all together and add the GenAI layer: ask a question in
+                         English, an LLM writes the SQL against fact_sales, you run it
+                         and the LLM summarises the result.
+Everything you learn in Projects 1 and 2 (star schema, SCD2, incremental,
+validation, logging, rejects) is reused unchanged in the later projects.
+
+==============================================================================
+END OF FILE
+==============================================================================

@@ -1,0 +1,6 @@
+customer_id,customer_name,email,city,state,segment,reject_reason
+35,Arun Iyer,arun35@mail.com,Mumbai,Maharashtra,Home Office,duplicate customer_id
+41,Karthik Iyer,karthik41@mail.com,Coimbatore,Tamil Nadu,Unknown,duplicate customer_id
+59,Dinesh R,dinesh59@mail.com,Salem,Tamil Nadu,Corporate,duplicate customer_id
+103,Naveen Kumar,naveen103@mail.com,Bengaluru,Karnataka,Corporate,duplicate customer_id
+185,Anitha M,anitha185@mail.com,Bengaluru,Karnataka,Home Office,duplicate customer_id

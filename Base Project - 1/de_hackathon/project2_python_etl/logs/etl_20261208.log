@@ -1,0 +1,96 @@
+2026-12-08 06:34:19,850 | INFO    | retail_etl | ========== PIPELINE START ==========
+2026-12-08 06:34:19,855 | INFO    | retail_etl | Extracted 205 rows from /home/claude/build/project2_python_etl/data/raw/customers.csv
+2026-12-08 06:34:19,860 | INFO    | retail_etl | Extracted 2989 rows from /home/claude/build/project2_python_etl/data/raw/orders.csv
+2026-12-08 06:34:19,863 | WARNING | retail_etl | API attempt 1/3 failed: HTTPSConnectionPool(host='fakestoreapi.com', port=443): Max retries exceeded with url: /products (Caused by NameResolutionError("HTTPSConnection(host='fakestoreapi.com', port=443): Failed to resolve 'fakestoreapi.com' ([Errno -2] Name or service not known)"))
+2026-12-08 06:34:20,066 | WARNING | retail_etl | API attempt 2/3 failed: HTTPSConnectionPool(host='fakestoreapi.com', port=443): Max retries exceeded with url: /products (Caused by NameResolutionError("HTTPSConnection(host='fakestoreapi.com', port=443): Failed to resolve 'fakestoreapi.com' ([Errno -2] Name or service not known)"))
+2026-12-08 06:34:20,469 | WARNING | retail_etl | API attempt 3/3 failed: HTTPSConnectionPool(host='fakestoreapi.com', port=443): Max retries exceeded with url: /products (Caused by NameResolutionError("HTTPSConnection(host='fakestoreapi.com', port=443): Failed to resolve 'fakestoreapi.com' ([Errno -2] Name or service not known)"))
+2026-12-08 06:34:21,270 | WARNING | retail_etl | API unavailable - using fallback file /home/claude/build/project2_python_etl/data/raw/products_fallback.json
+2026-12-08 06:34:21,284 | WARNING | retail_etl | customers: 2 rows with missing/invalid email set to NULL
+2026-12-08 06:34:21,286 | WARNING | retail_etl | customers: 2 rows with unknown segment set to 'Unknown'
+2026-12-08 06:34:21,306 | WARNING | retail_etl | orders: rejected 2 rows -> invalid order_date
+2026-12-08 06:34:21,309 | WARNING | retail_etl | orders: rejected 3 rows -> invalid quantity
+2026-12-08 06:34:21,310 | WARNING | retail_etl | orders: rejected 1 rows -> discount_pct out of range
+2026-12-08 06:34:21,311 | WARNING | retail_etl | orders: rejected 1 rows -> unknown product_id
+2026-12-08 06:34:21,320 | INFO    | retail_etl | customers: 205 -> 200 clean | products: 20 -> 20 clean | orders: 2989 -> 2972 clean
+2026-12-08 06:34:21,448 | INFO    | retail_etl | Loaded 200 rows into stg_customers
+2026-12-08 06:34:21,454 | INFO    | retail_etl | Loaded 20 rows into stg_products
+2026-12-08 06:34:21,762 | INFO    | retail_etl | Loaded 2972 rows into stg_orders
+2026-12-08 06:34:21,821 | INFO    | retail_etl | warehouse | sp_load_dim_product        | SUCCESS | rows=20 | SCD1 upsert done
+2026-12-08 06:34:21,821 | INFO    | retail_etl | warehouse | sp_load_dim_customer_scd2  | SUCCESS | rows=200 | expired=0, new_versions_inserted=200
+2026-12-08 06:34:21,821 | INFO    | retail_etl | warehouse | sp_load_fact_sales         | SUCCESS | rows=2972 | incremental fact load done
+2026-12-08 06:34:21,821 | INFO    | retail_etl | warehouse | sp_run_etl                 | SUCCESS | rows=0 | full ETL run finished
+2026-12-08 06:34:21,823 | INFO    | retail_etl | Saved 5 rejected customers rows -> /home/claude/build/project2_python_etl/output/rejects_customers.csv
+2026-12-08 06:34:21,824 | INFO    | retail_etl | Saved 17 rejected orders rows -> /home/claude/build/project2_python_etl/output/rejects_orders.csv
+2026-12-08 06:34:21,824 | INFO    | retail_etl | ========== PIPELINE DONE in 2.0s ==========
+2026-12-08 06:34:22,416 | INFO    | retail_etl | ========== PIPELINE START ==========
+2026-12-08 06:34:22,419 | INFO    | retail_etl | Extracted 205 rows from data/raw/customers_day2.csv
+2026-12-08 06:34:22,425 | INFO    | retail_etl | Extracted 3596 rows from data/raw/orders_day2.csv
+2026-12-08 06:34:22,428 | WARNING | retail_etl | API attempt 1/3 failed: HTTPSConnectionPool(host='fakestoreapi.com', port=443): Max retries exceeded with url: /products (Caused by NameResolutionError("HTTPSConnection(host='fakestoreapi.com', port=443): Failed to resolve 'fakestoreapi.com' ([Errno -2] Name or service not known)"))
+2026-12-08 06:34:22,630 | WARNING | retail_etl | API attempt 2/3 failed: HTTPSConnectionPool(host='fakestoreapi.com', port=443): Max retries exceeded with url: /products (Caused by NameResolutionError("HTTPSConnection(host='fakestoreapi.com', port=443): Failed to resolve 'fakestoreapi.com' ([Errno -2] Name or service not known)"))
+2026-12-08 06:34:23,033 | WARNING | retail_etl | API attempt 3/3 failed: HTTPSConnectionPool(host='fakestoreapi.com', port=443): Max retries exceeded with url: /products (Caused by NameResolutionError("HTTPSConnection(host='fakestoreapi.com', port=443): Failed to resolve 'fakestoreapi.com' ([Errno -2] Name or service not known)"))
+2026-12-08 06:34:23,833 | WARNING | retail_etl | API unavailable - using fallback file /home/claude/build/project2_python_etl/data/raw/products_fallback.json
+2026-12-08 06:34:23,841 | WARNING | retail_etl | customers: 2 rows with missing/invalid email set to NULL
+2026-12-08 06:34:23,842 | WARNING | retail_etl | customers: 2 rows with unknown segment set to 'Unknown'
+2026-12-08 06:34:23,864 | WARNING | retail_etl | orders: rejected 2 rows -> invalid order_date
+2026-12-08 06:34:23,866 | WARNING | retail_etl | orders: rejected 3 rows -> invalid quantity
+2026-12-08 06:34:23,868 | WARNING | retail_etl | orders: rejected 1 rows -> discount_pct out of range
+2026-12-08 06:34:23,869 | WARNING | retail_etl | orders: rejected 1 rows -> unknown product_id
+2026-12-08 06:34:23,879 | INFO    | retail_etl | customers: 205 -> 200 clean | products: 20 -> 20 clean | orders: 3596 -> 3569 clean
+2026-12-08 06:34:23,982 | INFO    | retail_etl | Loaded 200 rows into stg_customers
+2026-12-08 06:34:23,990 | INFO    | retail_etl | Loaded 20 rows into stg_products
+2026-12-08 06:34:24,324 | INFO    | retail_etl | Loaded 3569 rows into stg_orders
+2026-12-08 06:34:24,364 | INFO    | retail_etl | warehouse | sp_load_dim_product        | SUCCESS | rows=20 | SCD1 upsert done
+2026-12-08 06:34:24,364 | INFO    | retail_etl | warehouse | sp_load_dim_customer_scd2  | SUCCESS | rows=8 | expired=8, new_versions_inserted=8
+2026-12-08 06:34:24,364 | INFO    | retail_etl | warehouse | sp_load_fact_sales         | SUCCESS | rows=597 | incremental fact load done
+2026-12-08 06:34:24,364 | INFO    | retail_etl | warehouse | sp_run_etl                 | SUCCESS | rows=0 | full ETL run finished
+2026-12-08 06:34:24,366 | INFO    | retail_etl | Saved 5 rejected customers rows -> /home/claude/build/project2_python_etl/output/rejects_customers.csv
+2026-12-08 06:34:24,367 | INFO    | retail_etl | Saved 27 rejected orders rows -> /home/claude/build/project2_python_etl/output/rejects_orders.csv
+2026-12-08 06:34:24,367 | INFO    | retail_etl | ========== PIPELINE DONE in 2.0s ==========
+2026-12-08 06:34:24,938 | INFO    | retail_etl | ========== PIPELINE START ==========
+2026-12-08 06:34:24,940 | INFO    | retail_etl | Extracted 205 rows from data/raw/customers_day2.csv
+2026-12-08 06:34:24,945 | INFO    | retail_etl | Extracted 3596 rows from data/raw/orders_day2.csv
+2026-12-08 06:34:24,948 | WARNING | retail_etl | API attempt 1/3 failed: HTTPSConnectionPool(host='fakestoreapi.com', port=443): Max retries exceeded with url: /products (Caused by NameResolutionError("HTTPSConnection(host='fakestoreapi.com', port=443): Failed to resolve 'fakestoreapi.com' ([Errno -2] Name or service not known)"))
+2026-12-08 06:34:25,151 | WARNING | retail_etl | API attempt 2/3 failed: HTTPSConnectionPool(host='fakestoreapi.com', port=443): Max retries exceeded with url: /products (Caused by NameResolutionError("HTTPSConnection(host='fakestoreapi.com', port=443): Failed to resolve 'fakestoreapi.com' ([Errno -2] Name or service not known)"))
+2026-12-08 06:34:25,553 | WARNING | retail_etl | API attempt 3/3 failed: HTTPSConnectionPool(host='fakestoreapi.com', port=443): Max retries exceeded with url: /products (Caused by NameResolutionError("HTTPSConnection(host='fakestoreapi.com', port=443): Failed to resolve 'fakestoreapi.com' ([Errno -2] Name or service not known)"))
+2026-12-08 06:34:26,354 | WARNING | retail_etl | API unavailable - using fallback file /home/claude/build/project2_python_etl/data/raw/products_fallback.json
+2026-12-08 06:34:26,366 | WARNING | retail_etl | customers: 2 rows with missing/invalid email set to NULL
+2026-12-08 06:34:26,367 | WARNING | retail_etl | customers: 2 rows with unknown segment set to 'Unknown'
+2026-12-08 06:34:26,396 | WARNING | retail_etl | orders: rejected 2 rows -> invalid order_date
+2026-12-08 06:34:26,398 | WARNING | retail_etl | orders: rejected 3 rows -> invalid quantity
+2026-12-08 06:34:26,400 | WARNING | retail_etl | orders: rejected 1 rows -> discount_pct out of range
+2026-12-08 06:34:26,402 | WARNING | retail_etl | orders: rejected 1 rows -> unknown product_id
+2026-12-08 06:34:26,414 | INFO    | retail_etl | customers: 205 -> 200 clean | products: 20 -> 20 clean | orders: 3596 -> 3569 clean
+2026-12-08 06:34:26,530 | INFO    | retail_etl | Loaded 200 rows into stg_customers
+2026-12-08 06:34:26,536 | INFO    | retail_etl | Loaded 20 rows into stg_products
+2026-12-08 06:34:26,952 | INFO    | retail_etl | Loaded 3569 rows into stg_orders
+2026-12-08 06:34:26,961 | INFO    | retail_etl | warehouse | sp_load_dim_product        | SUCCESS | rows=20 | SCD1 upsert done
+2026-12-08 06:34:26,962 | INFO    | retail_etl | warehouse | sp_load_dim_customer_scd2  | SUCCESS | rows=0 | expired=0, new_versions_inserted=0
+2026-12-08 06:34:26,962 | INFO    | retail_etl | warehouse | sp_load_fact_sales         | SUCCESS | rows=0 | incremental fact load done
+2026-12-08 06:34:26,962 | INFO    | retail_etl | warehouse | sp_run_etl                 | SUCCESS | rows=0 | full ETL run finished
+2026-12-08 06:34:26,963 | INFO    | retail_etl | Saved 5 rejected customers rows -> /home/claude/build/project2_python_etl/output/rejects_customers.csv
+2026-12-08 06:34:26,971 | INFO    | retail_etl | Saved 27 rejected orders rows -> /home/claude/build/project2_python_etl/output/rejects_orders.csv
+2026-12-08 06:34:26,971 | INFO    | retail_etl | ========== PIPELINE DONE in 2.0s ==========
+2026-12-08 06:34:27,603 | INFO    | retail_etl | ========== PIPELINE START ==========
+2026-12-08 06:34:27,606 | INFO    | retail_etl | Extracted 205 rows from data/raw/customers_day2.csv
+2026-12-08 06:34:27,611 | INFO    | retail_etl | Extracted 3596 rows from data/raw/orders_day2.csv
+2026-12-08 06:34:27,614 | WARNING | retail_etl | API attempt 1/3 failed: HTTPSConnectionPool(host='invalid.example', port=443): Max retries exceeded with url: /products (Caused by NameResolutionError("HTTPSConnection(host='invalid.example', port=443): Failed to resolve 'invalid.example' ([Errno -2] Name or service not known)"))
+2026-12-08 06:34:27,816 | WARNING | retail_etl | API attempt 2/3 failed: HTTPSConnectionPool(host='invalid.example', port=443): Max retries exceeded with url: /products (Caused by NameResolutionError("HTTPSConnection(host='invalid.example', port=443): Failed to resolve 'invalid.example' ([Errno -2] Name or service not known)"))
+2026-12-08 06:34:28,218 | WARNING | retail_etl | API attempt 3/3 failed: HTTPSConnectionPool(host='invalid.example', port=443): Max retries exceeded with url: /products (Caused by NameResolutionError("HTTPSConnection(host='invalid.example', port=443): Failed to resolve 'invalid.example' ([Errno -2] Name or service not known)"))
+2026-12-08 06:34:29,018 | WARNING | retail_etl | API unavailable - using fallback file /home/claude/build/project2_python_etl/data/raw/products_fallback.json
+2026-12-08 06:34:29,029 | WARNING | retail_etl | customers: 2 rows with missing/invalid email set to NULL
+2026-12-08 06:34:29,030 | WARNING | retail_etl | customers: 2 rows with unknown segment set to 'Unknown'
+2026-12-08 06:34:29,055 | WARNING | retail_etl | orders: rejected 2 rows -> invalid order_date
+2026-12-08 06:34:29,056 | WARNING | retail_etl | orders: rejected 3 rows -> invalid quantity
+2026-12-08 06:34:29,058 | WARNING | retail_etl | orders: rejected 1 rows -> discount_pct out of range
+2026-12-08 06:34:29,059 | WARNING | retail_etl | orders: rejected 1 rows -> unknown product_id
+2026-12-08 06:34:29,065 | INFO    | retail_etl | customers: 205 -> 200 clean | products: 20 -> 20 clean | orders: 3596 -> 3569 clean
+2026-12-08 06:34:29,157 | INFO    | retail_etl | Loaded 200 rows into stg_customers
+2026-12-08 06:34:29,164 | INFO    | retail_etl | Loaded 20 rows into stg_products
+2026-12-08 06:34:29,538 | INFO    | retail_etl | Loaded 3569 rows into stg_orders
+2026-12-08 06:34:29,555 | INFO    | retail_etl | warehouse | sp_load_dim_product        | SUCCESS | rows=20 | SCD1 upsert done
+2026-12-08 06:34:29,555 | INFO    | retail_etl | warehouse | sp_load_dim_customer_scd2  | SUCCESS | rows=0 | expired=0, new_versions_inserted=0
+2026-12-08 06:34:29,555 | INFO    | retail_etl | warehouse | sp_load_fact_sales         | SUCCESS | rows=0 | incremental fact load done
+2026-12-08 06:34:29,555 | INFO    | retail_etl | warehouse | sp_run_etl                 | SUCCESS | rows=0 | full ETL run finished
+2026-12-08 06:34:29,558 | INFO    | retail_etl | Saved 5 rejected customers rows -> /home/claude/build/project2_python_etl/output/rejects_customers.csv
+2026-12-08 06:34:29,560 | INFO    | retail_etl | Saved 27 rejected orders rows -> /home/claude/build/project2_python_etl/output/rejects_orders.csv
+2026-12-08 06:34:29,560 | INFO    | retail_etl | ========== PIPELINE DONE in 2.0s ==========

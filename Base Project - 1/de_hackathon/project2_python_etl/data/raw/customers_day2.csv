@@ -1,0 +1,206 @@
+customer_id,customer_name,email,city,state,segment
+1,Arun Iyer,arun1@mail.com,Coimbatore,Tamil Nadu,Corporate
+2,Anitha R,anitha2@mail.com,Salem,Tamil Nadu,Home Office
+3,Karthik Raj,karthik3@mail.com,Coimbatore,Tamil Nadu,Corporate
+4,   arun   KUMAR  ,arun4@mail.com,Erode,Tamil Nadu,Consumer
+5,Arun T,arun5@mail.com,Salem,Tamil Nadu,Consumer
+6,Kavya S,kavya6@mail.com,Pune,Maharashtra,Corporate
+7,Arun R,arun7@mail.com,Bengaluru,Karnataka,Home Office
+8,Suresh Verma,suresh8@mail.com,Kochi,Kerala,Consumer
+9,Suresh Sri,suresh9@mail.com,Salem,Tamil Nadu,Consumer
+10,Meena P,meena10@mail.com,Kochi,Kerala,Corporate
+11,Divya Iyer,divya11@mail.com,Bengaluru,Karnataka,consumer 
+12,Meena M,meena12@mail.com,Pune,Maharashtra,Consumer
+13,Priya Nair,priya13@mail.com,Pune,Maharashtra,Home Office
+14,Vijay Iyer,vijay14@mail.com,Hyderabad,Telangana,Consumer
+15,Anitha Verma,anitha15@mail.com,Erode,Tamil Nadu,Consumer
+16,Meena M,meena16@mail.com,Salem,Tamil Nadu,CORPORATE
+17,Lakshmi R,lakshmi17@mail.com,Mumbai,Maharashtra,Corporate
+18,Vijay Nair,vijay18@mail.com,Hyderabad,Telangana,Corporate
+19,Sneha T,sneha19@mail.com,Coimbatore,Tamil Nadu,Home Office
+20,Sneha K,sneha20@mail.com,Salem,Tamil Nadu,Corporate
+21,Anitha Nair,,Bengaluru,Karnataka,Corporate
+22,Anitha Kumar,anitha22@mail.com,Erode,Tamil Nadu,Corporate
+23,Ishaan Sri,ishaan23@mail.com,Kochi,Kerala,Consumer
+24,Vijay Nair,vijay24@mail.com,Hyderabad,Telangana,Corporate
+25,Dinesh R,dinesh25@mail.com,Kochi,Kerala,Corporate
+26,Anitha Iyer,not-an-email,Chennai,Tamil Nadu,Home Office
+27,Ishaan Iyer,ishaan27@mail.com,Pune,Maharashtra,Home Office
+28,Naveen P,naveen28@mail.com,Kochi,Kerala,Consumer
+29,Harini Sri,harini29@mail.com,Chennai,Tamil Nadu,Consumer
+30,Rahul Nair,rahul30@mail.com,Coimbatore,Tamil Nadu,Consumer
+31,Karthik M,  DIVYA30@MAIL.COM ,Kochi,Kerala,Corporate
+32,Ishaan T,ishaan32@mail.com,Mumbai,Maharashtra,Consumer
+33,Ishaan Nair,ishaan33@mail.com,Coimbatore,Tamil Nadu,Corporate
+34,Priya M,priya34@mail.com,Coimbatore,Tamil Nadu,Consumer
+35,Arun Iyer,arun35@mail.com,Mumbai,Maharashtra,Home Office
+36,Sneha T,sneha36@mail.com,Bengaluru,Karnataka,Consumer
+37,Vijay R,vijay37@mail.com,Bengaluru,Karnataka,Corporate
+38,Arun Raj,arun38@mail.com,Chennai,Tamil Nadu,Corporate
+39,Arun Sri,arun39@mail.com,Mumbai,Maharashtra,Corporate
+40,Anitha Kumar,anitha40@mail.com,Bengaluru,Karnataka,Consumer
+41,Karthik Iyer,karthik41@mail.com,Coimbatore,Tamil Nadu,Unknown Seg
+42,Rahul R,rahul42@mail.com,Coimbatore,Tamil Nadu,Home Office
+43,Sneha Verma,sneha43@mail.com,Mumbai,Maharashtra,Home Office
+44,Vijay T,vijay44@mail.com,Kochi,Kerala,Home Office
+45,Priya M,priya45@mail.com,Salem,Tamil Nadu,Home Office
+46,Dinesh T,dinesh46@mail.com,Hyderabad,Telangana,Corporate
+47,Anitha S,anitha47@mail.com,Coimbatore,Tamil Nadu,Consumer
+48,Arun Raj,arun48@mail.com,Hyderabad,Telangana,Home Office
+49,Anitha Kumar,anitha49@mail.com,Salem,Tamil Nadu,Consumer
+50,Anitha Sri,anitha50@mail.com,Erode,Tamil Nadu,Consumer
+51,Karthik T,karthik51@mail.com,Hyderabad,Telangana,Consumer
+52,Harini S,harini52@mail.com,Bengaluru,Karnataka,Home Office
+53,Harini S,harini53@mail.com,Chennai,Tamil Nadu,Corporate
+54,Vijay Sri,vijay54@mail.com,Kochi,Kerala,Consumer
+55,Lakshmi M,lakshmi55@mail.com,Kochi,Kerala,Corporate
+56,Divya Nair,divya56@mail.com,Mumbai,Maharashtra,Home Office
+57,Divya M,divya57@mail.com,Coimbatore,Tamil Nadu,Home Office
+58,Meena S,meena58@mail.com,Hyderabad,Telangana,Consumer
+59,Dinesh R,dinesh59@mail.com,Salem,Tamil Nadu,Corporate
+60,Ishaan K,ishaan60@mail.com,Chennai,Tamil Nadu,Consumer
+61,Dinesh T,dinesh61@mail.com,Coimbatore,Tamil Nadu,Consumer
+62,Arun Sri,arun62@mail.com,Erode,Tamil Nadu,Consumer
+63,Kavya K,kavya63@mail.com,Chennai,Tamil Nadu,Corporate
+64,Naveen Kumar,naveen64@mail.com,Salem,Tamil Nadu,Consumer
+65,Arun M,arun65@mail.com,Kochi,Kerala,Corporate
+66,Priya M,priya66@mail.com,Mumbai,Maharashtra,Home Office
+67,Harini R,harini67@mail.com,Pune,Maharashtra,Consumer
+68,Vijay Kumar,vijay68@mail.com,Bengaluru,Karnataka,Home Office
+69,Divya Iyer,divya69@mail.com,Pune,Maharashtra,Corporate
+70,Divya Raj,divya70@mail.com,Erode,Tamil Nadu,Corporate
+71,Sneha Kumar,sneha71@mail.com,Pune,Maharashtra,Home Office
+72,Sneha Sri,sneha72@mail.com,Coimbatore,Tamil Nadu,Home Office
+73,Anitha M,anitha73@mail.com,Coimbatore,Tamil Nadu,Consumer
+74,Divya Raj,divya74@mail.com,Salem,Tamil Nadu,Consumer
+75,Suresh Verma,suresh75@mail.com,Kochi,Kerala,Consumer
+76,Anitha Verma,anitha76@mail.com,Hyderabad,Telangana,Corporate
+77,Priya K,priya77@mail.com,Chennai,Tamil Nadu,Corporate
+78,Arun K,arun78@mail.com,Coimbatore,Tamil Nadu,Home Office
+79,Karthik T,karthik79@mail.com,Coimbatore,Tamil Nadu,Consumer
+80,Ishaan R,ishaan80@mail.com,Pune,Maharashtra,Corporate
+81,Anitha P,anitha81@mail.com,Coimbatore,Tamil Nadu,Corporate
+82,Dinesh T,dinesh82@mail.com,Chennai,Tamil Nadu,Home Office
+83,Arun Nair,arun83@mail.com,Bengaluru,Karnataka,Home Office
+84,Meena R,meena84@mail.com,Bengaluru,Karnataka,Corporate
+85,Meena Iyer,meena85@mail.com,Coimbatore,Tamil Nadu,Home Office
+86,Ishaan Verma,ishaan86@mail.com,Chennai,Tamil Nadu,Home Office
+87,Suresh S,suresh87@mail.com,Salem,Tamil Nadu,Home Office
+88,Harini Verma,harini88@mail.com,Bengaluru,Karnataka,Consumer
+89,Kavya Verma,kavya89@mail.com,Coimbatore,Tamil Nadu,Consumer
+90,Suresh R,suresh90@mail.com,Erode,Tamil Nadu,Home Office
+91,Sneha Iyer,sneha91@mail.com,Bengaluru,Karnataka,Corporate
+92,Kavya T,kavya92@mail.com,Pune,Maharashtra,Consumer
+93,Karthik Iyer,karthik93@mail.com,Coimbatore,Tamil Nadu,Consumer
+94,Divya P,divya94@mail.com,Pune,Maharashtra,Home Office
+95,Rahul M,rahul95@mail.com,Pune,Maharashtra,Consumer
+96,Priya P,priya96@mail.com,Erode,Tamil Nadu,Consumer
+97,Vijay Nair,vijay97@mail.com,Hyderabad,Telangana,Consumer
+98,Lakshmi T,lakshmi98@mail.com,Coimbatore,Tamil Nadu,Corporate
+99,Anitha R,anitha99@mail.com,Chennai,Tamil Nadu,Consumer
+100,Arun R,arun100@mail.com,Kochi,Kerala,Home Office
+101,Kavya Nair,kavya101@mail.com,Erode,Tamil Nadu,Home Office
+102,Ishaan R,ishaan102@mail.com,Coimbatore,Tamil Nadu,Home Office
+103,Naveen Kumar,naveen103@mail.com,Bengaluru,Karnataka,Corporate
+104,Vijay K,vijay104@mail.com,Bengaluru,Karnataka,Corporate
+105,Anitha S,anitha105@mail.com,Bengaluru,Karnataka,Consumer
+106,Naveen P,naveen106@mail.com,Pune,Maharashtra,Corporate
+107,Ishaan P,ishaan107@mail.com,Hyderabad,Telangana,Home Office
+108,Naveen Nair,naveen108@mail.com,Kochi,Kerala,Home Office
+109,Arun Sri,arun109@mail.com,Bengaluru,Karnataka,Corporate
+110,Ishaan Kumar,ishaan110@mail.com,Hyderabad,Telangana,Consumer
+111,Lakshmi Iyer,lakshmi111@mail.com,Kochi,Kerala,Corporate
+112,Meena M,meena112@mail.com,Kochi,Kerala,Home Office
+113,Ishaan Kumar,ishaan113@mail.com,Salem,Tamil Nadu,Home Office
+114,Arun T,arun114@mail.com,Kochi,Kerala,Home Office
+115,Lakshmi M,lakshmi115@mail.com,Salem,Tamil Nadu,Consumer
+116,Suresh Nair,suresh116@mail.com,Hyderabad,Telangana,Consumer
+117,Priya Nair,priya117@mail.com,Bengaluru,Karnataka,Corporate
+118,Naveen Iyer,naveen118@mail.com,Hyderabad,Telangana,Corporate
+119,Rahul S,rahul119@mail.com,Pune,Maharashtra,Corporate
+120,Sneha Raj,sneha120@mail.com,Kochi,Kerala,Home Office
+121,Naveen T,naveen121@mail.com,Bengaluru,Karnataka,Consumer
+122,Priya S,priya122@mail.com,Bengaluru,Karnataka,Corporate
+123,Dinesh K,dinesh123@mail.com,Hyderabad,Telangana,Corporate
+124,Harini Iyer,harini124@mail.com,Salem,Tamil Nadu,Consumer
+125,Priya T,priya125@mail.com,Coimbatore,Tamil Nadu,Home Office
+126,Karthik S,karthik126@mail.com,Hyderabad,Telangana,Home Office
+127,Anitha S,anitha127@mail.com,Bengaluru,Karnataka,Consumer
+128,Divya S,divya128@mail.com,Erode,Tamil Nadu,Corporate
+129,Dinesh M,dinesh129@mail.com,Coimbatore,Tamil Nadu,Home Office
+130,Naveen K,naveen130@mail.com,Salem,Tamil Nadu,Corporate
+131,Rahul Nair,rahul131@mail.com,Salem,Tamil Nadu,Home Office
+132,Meena M,meena132@mail.com,Erode,Tamil Nadu,Consumer
+133,Dinesh Kumar,dinesh133@mail.com,Chennai,Tamil Nadu,Home Office
+134,Meena K,meena134@mail.com,Salem,Tamil Nadu,Consumer
+135,Suresh K,suresh135@mail.com,Mumbai,Maharashtra,Home Office
+136,Kavya T,kavya136@mail.com,Pune,Maharashtra,Corporate
+137,Harini K,harini137@mail.com,Chennai,Tamil Nadu,Corporate
+138,Ishaan T,ishaan138@mail.com,Salem,Tamil Nadu,Corporate
+139,Ishaan K,ishaan139@mail.com,Salem,Tamil Nadu,Consumer
+140,Anitha Verma,anitha140@mail.com,Bengaluru,Karnataka,Corporate
+141,Karthik R,karthik141@mail.com,Hyderabad,Telangana,Consumer
+142,Naveen Iyer,naveen142@mail.com,Salem,Tamil Nadu,Consumer
+143,Karthik M,karthik143@mail.com,Salem,Tamil Nadu,Corporate
+144,Dinesh M,dinesh144@mail.com,Hyderabad,Telangana,Consumer
+145,Kavya M,kavya145@mail.com,Salem,Tamil Nadu,Home Office
+146,Naveen K,naveen146@mail.com,Erode,Tamil Nadu,Consumer
+147,Priya M,priya147@mail.com,Hyderabad,Telangana,Corporate
+148,Anitha K,anitha148@mail.com,Pune,Maharashtra,Consumer
+149,Kavya K,kavya149@mail.com,Bengaluru,Karnataka,Consumer
+150,Suresh Nair,suresh150@mail.com,Kochi,Kerala,Home Office
+151,Sneha K,sneha151@mail.com,Kochi,Kerala,Consumer
+152,Arun M,arun152@mail.com,Pune,Maharashtra,Home Office
+153,Karthik Nair,karthik153@mail.com,Erode,Tamil Nadu,Corporate
+154,Dinesh R,dinesh154@mail.com,Chennai,Tamil Nadu,Consumer
+155,Naveen P,naveen155@mail.com,Bengaluru,Karnataka,Consumer
+156,Suresh P,suresh156@mail.com,Mumbai,Maharashtra,Corporate
+157,Kavya Verma,kavya157@mail.com,Bengaluru,Karnataka,Consumer
+158,Arun Iyer,arun158@mail.com,Mumbai,Maharashtra,Home Office
+159,Lakshmi S,lakshmi159@mail.com,Erode,Tamil Nadu,Home Office
+160,Divya Kumar,divya160@mail.com,Coimbatore,Tamil Nadu,Consumer
+161,Arun Raj,arun161@mail.com,Salem,Tamil Nadu,Consumer
+162,Rahul K,rahul162@mail.com,Salem,Tamil Nadu,Home Office
+163,Vijay K,vijay163@mail.com,Coimbatore,Tamil Nadu,Home Office
+164,Lakshmi R,lakshmi164@mail.com,Bengaluru,Karnataka,Home Office
+165,Sneha Verma,sneha165@mail.com,Coimbatore,Tamil Nadu,Consumer
+166,Priya Raj,priya166@mail.com,Erode,Tamil Nadu,Home Office
+167,Naveen Iyer,naveen167@mail.com,Kochi,Kerala,Consumer
+168,Anitha Sri,anitha168@mail.com,Coimbatore,Tamil Nadu,Home Office
+169,Meena Raj,meena169@mail.com,Bengaluru,Karnataka,Consumer
+170,Kavya Nair,kavya170@mail.com,Hyderabad,Telangana,Corporate
+171,Suresh Kumar,suresh171@mail.com,Coimbatore,Tamil Nadu,Corporate
+172,Meena M,meena172@mail.com,Mumbai,Maharashtra,Corporate
+173,Rahul M,rahul173@mail.com,Mumbai,Maharashtra,Consumer
+174,Ishaan Raj,ishaan174@mail.com,Pune,Maharashtra,Home Office
+175,Dinesh M,dinesh175@mail.com,Mumbai,Maharashtra,Home Office
+176,Suresh S,suresh176@mail.com,Bengaluru,Karnataka,Consumer
+177,Dinesh S,dinesh177@mail.com,Bengaluru,Karnataka,Corporate
+178,Suresh Kumar,suresh178@mail.com,Kochi,Kerala,Corporate
+179,Sneha K,sneha179@mail.com,Hyderabad,Telangana,Consumer
+180,Ishaan P,ishaan180@mail.com,Hyderabad,Telangana,Corporate
+181,Arun T,arun181@mail.com,Bengaluru,Karnataka,Consumer
+182,Anitha Iyer,anitha182@mail.com,Coimbatore,Tamil Nadu,Corporate
+183,Anitha Iyer,anitha183@mail.com,Mumbai,Maharashtra,Corporate
+184,Dinesh Kumar,dinesh184@mail.com,Mumbai,Maharashtra,Consumer
+185,Anitha M,anitha185@mail.com,Bengaluru,Karnataka,Home Office
+186,Priya Nair,priya186@mail.com,Salem,Tamil Nadu,Home Office
+187,Harini T,harini187@mail.com,Hyderabad,Telangana,Home Office
+188,Kavya Iyer,kavya188@mail.com,Hyderabad,Telangana,Home Office
+189,Lakshmi Iyer,lakshmi189@mail.com,Hyderabad,Telangana,Corporate
+190,Priya Verma,priya190@mail.com,Bengaluru,Karnataka,Consumer
+191,Vijay P,vijay191@mail.com,Coimbatore,Tamil Nadu,Consumer
+192,Sneha S,sneha192@mail.com,Pune,Maharashtra,Consumer
+193,Ishaan Iyer,ishaan193@mail.com,Mumbai,Maharashtra,Home Office
+194,Priya Sri,priya194@mail.com,Pune,Maharashtra,Consumer
+195,Anitha P,anitha195@mail.com,Bengaluru,Karnataka,Consumer
+196,Arun Iyer,arun196@mail.com,Bengaluru,Karnataka,Home Office
+197,Ishaan Kumar,ishaan197@mail.com,Chennai,Tamil Nadu,Consumer
+198,Priya Iyer,priya198@mail.com,Pune,Maharashtra,Consumer
+199,Meena Kumar,meena199@mail.com,Mumbai,Maharashtra,Home Office
+200,Harini K,harini200@mail.com,Bengaluru,Karnataka,Corporate
+59,Dinesh R,dinesh59@mail.com,Salem,Tamil Nadu,Corporate
+41,Karthik Iyer,karthik41@mail.com,Coimbatore,Tamil Nadu,Unknown Seg
+35,Arun Iyer,arun35@mail.com,Mumbai,Maharashtra,Home Office
+103,Naveen Kumar,naveen103@mail.com,Coimbatore,Tamil Nadu,Corporate
+185,Anitha M,anitha185@mail.com,Bengaluru,Karnataka,Home Office
